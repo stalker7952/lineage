@@ -1,5 +1,5 @@
 {
-  "window_title_contains": "Lineage",
+  "window_title_contains": "Lineage Windows Client",
   "check_interval_sec": 3,
   "match_threshold": 0.85,
 

@@ -42,20 +42,10 @@ class App:
         root.minsize(420, 300)
         font = ("맑은 고딕", 10)
 
-        # 위: 메시지 창
-        self.text = scrolledtext.ScrolledText(root, font=font, state="disabled", wrap="word",
-                                              bg="#111", fg="#ddd", insertbackground="#ddd")
-        self.text.pack(fill="both", expand=True, padx=6, pady=(6, 3))
-        self.text.tag_config("tp", foreground="#ff6b6b")
-        self.text.tag_config("info", foreground="#7fd1ff")
-
-        # 상태 줄
-        self.status = tk.Label(root, text="● 정지됨", font=("맑은 고딕", 10, "bold"), fg="#888", anchor="w")
-        self.status.pack(fill="x", padx=8)
-
+        # 아래쪽(버튼, 상태 줄)을 먼저 놓아야 창이 작아도 버튼이 안 잘림
         # 아래: 버튼
         bar = tk.Frame(root)
-        bar.pack(fill="x", padx=6, pady=(3, 8))
+        bar.pack(side="bottom", fill="x", padx=6, pady=(3, 8))
         bfont = ("맑은 고딕", 11, "bold")
         self.btn_start = tk.Button(bar, text="▶ 자동 텔레포트 시작", font=bfont, bg="#2e7d32", fg="white",
                                    activebackground="#388e3c", command=self.start)
@@ -65,6 +55,17 @@ class App:
                                   activebackground="#1976d2", command=self.add_mark)
         for b in (self.btn_start, self.btn_stop, self.btn_mark):
             b.pack(side="left", expand=True, fill="x", padx=3, ipady=6)
+
+        # 상태 줄
+        self.status = tk.Label(root, text="● 정지됨", font=("맑은 고딕", 10, "bold"), fg="#888", anchor="w")
+        self.status.pack(side="bottom", fill="x", padx=8)
+
+        # 위: 메시지 창
+        self.text = scrolledtext.ScrolledText(root, font=font, state="disabled", wrap="word", height=8,
+                                              bg="#111", fg="#ddd", insertbackground="#ddd")
+        self.text.pack(fill="both", expand=True, padx=6, pady=(6, 3))
+        self.text.tag_config("tp", foreground="#ff6b6b")
+        self.text.tag_config("info", foreground="#7fd1ff")
 
         root.protocol("WM_DELETE_WINDOW", self.on_close)
         self.place_next_to_game()

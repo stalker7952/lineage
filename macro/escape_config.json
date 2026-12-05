@@ -155,11 +155,12 @@
       "alt",
       "g"
     ],
-    "max_tries": 20,
+    "max_tries": 0,
     "after_restart_sec": 2.0,
     "after_return_sec": 1.5,
-    "menu_wait_sec": 8,
+    "menu_wait_sec": 3,
     "arrive_wait_sec": 10,
-    "before_hunt_sec": 1.0
+    "before_hunt_sec": 1.0,
+    "clicks_per_spot": 2
   }
 }

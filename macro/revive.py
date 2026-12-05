@@ -99,6 +99,13 @@ class Revive:
             time.sleep(0.15)
         return None
 
+    def _start_hunt(self):
+        time.sleep(self.cfg.get("before_hunt_sec", 1.0))
+        keys = self.cfg.get("hunt_hotkey", ["alt", "g"])
+        self.log(f"{NAMES[self.target]} 도착 → {'+'.join(k.upper() for k in keys)} 자동 사냥 시작")
+        window.press_in(self.hwnd, None, lambda _k: actions.hotkey(keys))
+        return True
+
     def run(self, pos, save):
         """pos: 리스타트 버튼 위치 (None이면 리스타트 없이 NPC부터). 성공하면 True."""
         c = self.cfg
@@ -113,24 +120,38 @@ class Revive:
         else:
             s = window.capture(self.hwnd)
             if self.place(s) == self.target:
-                return True  # 이미 도착해 있음
+                return self._start_hunt()  # 이미 도착해 있음
 
-        for i in range(c.get("max_tries", 20)):
+        i = 0
+        while c.get("max_tries", 0) <= 0 or i < c["max_tries"]:  # 0이면 성공할 때까지 계속
+            i += 1
             s = window.capture(self.hwnd)
             if self.dead(s):
                 return False
+            if self.place(s) == self.target:
+                return self._start_hunt()
             npc = self.find_npc(s)
             if not npc:
-                self.log(f"NPC 안 보임 → {c.get('return_key', 'f8').upper()} 귀환 ({i + 1}번째)")
+                self.log(f"NPC 안 보임 → {c.get('return_key', 'f8').upper()} 귀환 ({i}번째)")
                 self._key(c.get("return_key", "f8"))
                 time.sleep(c.get("after_return_sec", 1.5))
                 continue
-            self.log(f"NPC 찾음 → 클릭 ({npc[0]},{npc[1]})")
-            self._click(*npc)
-            menu = self._wait(self.find_menu, c.get("menu_wait_sec", 8))
+            menu = None
+            for k in range(c.get("clicks_per_spot", 2)):
+                if k:  # 한 번 더: 캐릭터가 NPC 쪽으로 걸어갔을 수 있으니 이름표를 다시 찾아 클릭
+                    npc = self.find_npc(window.capture(self.hwnd)) or npc
+                self.log(f"NPC 찾음 → 클릭 ({npc[0]},{npc[1]})")
+                self._click(*npc)
+                menu = self._wait(self.find_menu, c.get("menu_wait_sec", 3))
+                if menu:
+                    break
             if not menu:
-                self.log("메뉴가 안 떠서 다시 찾습니다.")
-                save("no_menu")
+                # NPC가 멀어서 대화가 안 됨 → 귀환으로 자리 바꿔서 다시
+                self.log(f"대화창 안 뜸 (멀어서?) → {c.get('return_key', 'f8').upper()} 귀환 ({i}번째)")
+                if i % 10 == 1:
+                    save("no_menu")
+                self._key(c.get("return_key", "f8"))
+                time.sleep(c.get("after_return_sec", 1.5))
                 continue
             self.log(f"{NAMES[self.target]} 선택")
             self._click(*menu)
@@ -139,11 +160,7 @@ class Revive:
                 self.log(f"{NAMES[self.target]} 도착 확인 못함. 다시 시도합니다.")
                 save("no_arrive")
                 continue
-            time.sleep(c.get("before_hunt_sec", 1.0))
-            keys = c.get("hunt_hotkey", ["alt", "g"])
-            self.log(f"{NAMES[self.target]} 도착 → {'+'.join(k.upper() for k in keys)} 자동 사냥 시작")
-            window.press_in(self.hwnd, None, lambda _k: actions.hotkey(keys))
-            return True
-        self.log(f"{c.get('max_tries', 20)}번 시도했지만 복귀 실패. 잠시 뒤 다시 시도합니다.")
+            return self._start_hunt()
+        self.log(f"{c['max_tries']}번 시도했지만 복귀 실패. 잠시 뒤 다시 시도합니다.")
         save("fail")
         return False

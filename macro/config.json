@@ -15,7 +15,7 @@
   },
 
   "teleport": {
-    "key": "",
+    "key": "f7",
     "click_point": null,
     "wait_after_sec": 5
   },

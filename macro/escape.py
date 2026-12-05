@@ -64,14 +64,20 @@ def main():
     log("감시 시작. 멈추려면 Ctrl+C")
     last_tp = 0.0
     loops, t_start = 0, time.time()
+    t_cap = t_det = 0.0
     while True:
         loops += 1
-        if loops == 100:
-            log(f"한 번 확인에 평균 {(time.time() - t_start) / 100 * 1000:.0f}ms (대기 시간 포함)")
+        if loops % 300 == 0:
+            n = 300
+            log(f"한 번 확인에 평균 {(time.time() - t_start) / n * 1000:.0f}ms "
+                f"(화면 찍기 {t_cap / n * 1000:.0f}ms, 마크 찾기 {t_det / n * 1000:.0f}ms, 쉬기 {cfg['check_interval_sec'] * 1000:.0f}ms)")
+            t_start, t_cap, t_det = time.time(), 0.0, 0.0
         if not win32gui.IsWindow(hwnd):
             log("게임 창이 닫혔습니다. 종료합니다.")
             break
+        _t0 = time.time()
         screen = window.capture(hwnd)
+        t_cap += time.time() - _t0
         reason = None
 
         # 최근 화면을 계속 저장 (죽었을 때 무슨 일이 있었는지 확인용). 오래된 것은 덮어씀
@@ -97,6 +103,7 @@ def main():
         except Exception:
             pass
 
+        _t1 = time.time()
         if not reason and marks:
             hit = detect.find_clan_mark(screen, marks, cm_now)
             if hit:
@@ -108,6 +115,7 @@ def main():
             if hit and streak >= am["need_frames_in_a_row"]:
                 reason = f"가까이 마크 크기 그림 (위치 {hit[0]},{hit[1]}, 거리 {hit[2]:.0f}px)"
 
+        t_det += time.time() - _t1
         op = cfg["other_player"]
         if not reason and op["enabled"] and op["name_colors_bgr"]:
             n = detect.other_player_pixels(screen, op)
@@ -123,7 +131,7 @@ def main():
             streak = 0
             if am.get("save_screenshot_on_teleport"):
                 import imgio
-                imgio.imwrite(os.path.join("logs", time.strftime("tp_%m%d_%H%M%S.png")), screen)
+                imgio.imwrite(os.path.join("logs", time.strftime("tp_%m%d_%H%M%S.jpg")), screen)
 
         # 버프 확인 (위험할 때는 건너뜀 → 텔레포트가 항상 먼저)
         if (buff_icon is not None and not reason

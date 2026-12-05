@@ -58,11 +58,17 @@ def bring_to_front(hwnd):
     time.sleep(0.05)
 
 
+_sct = None
+
+
 def capture(hwnd):
-    """창 안쪽 화면을 BGR 이미지(numpy 배열)로 돌려준다."""
+    """창 안쪽 화면을 BGR 이미지(numpy 배열)로 돌려준다.
+    화면 찍는 도구(mss)를 매번 새로 만들면 느려서 한 번 만든 것을 계속 쓴다."""
+    global _sct
+    if _sct is None:
+        _sct = mss.mss()
     left, top, w, h = client_rect(hwnd)
-    with mss.mss() as sct:
-        img = np.array(sct.grab({"left": left, "top": top, "width": w, "height": h}))
+    img = np.array(_sct.grab({"left": left, "top": top, "width": w, "height": h}))
     return np.ascontiguousarray(img[:, :, :3])  # OpenCV 그리기 함수가 쓸 수 있게 연속 배열로
 
 

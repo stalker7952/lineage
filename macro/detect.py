@@ -71,6 +71,17 @@ def _gray(tpl):
 
 
 _gray_cache = {}
+_executor = None
+
+
+def _pool():
+    """마크 여러 개를 CPU 여러 개로 동시에 비교하기 위한 작업자 묶음."""
+    global _executor
+    if _executor is None:
+        import os
+        from concurrent.futures import ThreadPoolExecutor
+        _executor = ThreadPoolExecutor(max_workers=max(2, min(8, (os.cpu_count() or 4))))
+    return _executor
 
 
 def find_clan_mark(screen, marks, cfg):
@@ -85,16 +96,20 @@ def find_clan_mark(screen, marks, cfg):
     gray = cv2.cvtColor(area, cv2.COLOR_BGR2GRAY)
     pre = cfg.get("gray_prefilter", 0.55)
     best = None
-    for name, tpl in marks:
+
+    def gray_match(item):
+        name, tpl = item
         key = (name, tpl.shape)
         if key not in _gray_cache:
             _gray_cache[key] = _gray(tpl)
         gt, gm = _gray_cache[key]
         if gm is not None:
-            res = cv2.matchTemplate(gray, gt, cv2.TM_CCOEFF_NORMED, mask=gm)
-            res = np.nan_to_num(res, nan=0.0, posinf=0.0, neginf=0.0)
-        else:
-            res = cv2.matchTemplate(gray, gt, cv2.TM_CCOEFF_NORMED)
+            r = cv2.matchTemplate(gray, gt, cv2.TM_CCOEFF_NORMED, mask=gm)
+            return np.nan_to_num(r, nan=0.0, posinf=0.0, neginf=0.0)
+        return cv2.matchTemplate(gray, gt, cv2.TM_CCOEFF_NORMED)
+
+    results = list(_pool().map(gray_match, marks))
+    for (name, tpl), res in zip(marks, results):
         th, tw = tpl.shape[:2]
         ys, xs = np.nonzero(res >= pre)
         for x, y in zip(xs, ys):
@@ -115,14 +130,13 @@ def find_any_mark(screen, cfg_any, cfg_pos, ignores):
     ignores: 무시할 그림(자주 나오는 몬스터 등) 목록."""
     import cv2
 
-    x0, y0, x1, y1 = cfg_pos["region"]
+    x0, y0, x1, y1 = search_box(cfg_pos)
     mx, my = cfg_pos["my_position"]
     area = screen[y0:y1, x0:x1]
-    if not cfg_any.get("color_blob_detect", True):
-        n = 0  # 색 덩어리 방식 끔 (주황 몬스터를 마크로 착각함)
-    hsv = cv2.cvtColor(area, cv2.COLOR_BGR2HSV)
-    mask = ((hsv[:, :, 1] > cfg_any["min_saturation"]) & (hsv[:, :, 2] > cfg_any["min_brightness"])).astype(np.uint8)
-    if cfg_any.get("color_blob_detect", True):
+    n = 0
+    if cfg_any.get("color_blob_detect", True):  # 색 덩어리 방식 (기본 꺼짐: 주황 몬스터를 마크로 착각함)
+        hsv = cv2.cvtColor(area, cv2.COLOR_BGR2HSV)
+        mask = ((hsv[:, :, 1] > cfg_any["min_saturation"]) & (hsv[:, :, 2] > cfg_any["min_brightness"])).astype(np.uint8)
         n, _, stats, _ = cv2.connectedComponentsWithStats(mask, 8)
     lo, hi = cfg_any["min_size"], cfg_any["max_size"]
     best = None

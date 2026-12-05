@@ -161,6 +161,15 @@
     "menu_wait_sec": 3,
     "arrive_wait_sec": 10,
     "before_hunt_sec": 1.0,
-    "clicks_per_spot": 2
+    "clicks_per_spot": 2,
+    "sell_check_sec": 60,
+    "shop_click_offset": [
+      28,
+      44
+    ],
+    "sell_qty_offset": [
+      169,
+      24
+    ]
   }
 }

@@ -92,6 +92,10 @@ def main():
         tgt = sys.argv[sys.argv.index("--auto-return") + 1]
         rv = revive.Revive(cfg.get("auto_return", {}), tgt, hwnd, log)
         log(f"죽으면 자동 복귀 켬: 리스타트 → NPC → {revive.NAMES[tgt]} → Alt+G")
+        if "--sell-over" in sys.argv:
+            rv.sell_over = int(sys.argv[sys.argv.index("--sell-over") + 1])
+            log(f"할파스 {rv.sell_over}개 이상이면 마을 가서 팔고 다시 사냥")
+    last_sell_chk = 0.0
 
     def rv_save(tag):
         import imgio
@@ -123,6 +127,13 @@ def main():
 
         # 죽었으면 (리스타트 버튼) 또는 복귀가 덜 끝났으면 → 복귀부터
         if rv:
+            # 할파스가 기준 넘으면 (1분마다 확인) → 마을 가서 팔고 다시 사냥터로
+            if rv.sell_over and not rv_pending and time.time() - last_sell_chk > cfg.get("auto_return", {}).get("sell_check_sec", 60):
+                last_sell_chk = time.time()
+                if rv.need_sell(screen):
+                    rv.sell(rv_save)
+                    rv_pending, rv_last = True, 0.0
+                    continue
             if loops == 1 and rv.place(screen) == "town":
                 log("시작할 때 마을에 있음 → 바로 NPC 찾아서 사냥터로 갑니다")
                 rv_pending, rv_last = True, 0.0

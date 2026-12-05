@@ -31,6 +31,14 @@ class Revive:
         self.npc = _load("npc_beginner", True)
         self.menu = _load("menu_" + target)[0] if target else None
         self.places = {k: _load(v, True) for k, v in PLACES.items()}
+        # 할파스 팔기
+        self.sell_over = 0  # 0이면 안 팖
+        self.shop = _load("npc_shop", True)
+        self.inv_icon = _load("inv_halpas")[0]
+        self.shop_btn = _load("shop_sell_btn")[0]
+        self.row_icon = _load("sell_row_icon")[0]
+        self.ok_btn = _load("sell_ok_btn")[0]
+        self.digits = {n: cv2.imread(os.path.join("templates/digits", n + ".png"), 0) > 0 for n in "0123456789"}
 
     # ---------- 화면에서 찾기 ----------
     @staticmethod
@@ -88,6 +96,38 @@ class Revive:
             return x + w // 2, y + h // 2
         return None
 
+    def halpas_count(self, screen):
+        """인벤토리의 할파스(빨간 불꽃) 아이콘 아래 노란 숫자를 읽는다. 아이콘을 못 찾으면 None, 숫자가 없으면 0."""
+        v, (ix, iy) = self._find(screen, self.inv_icon, box=(490, 480, 650, 600))
+        if v < 0.8:
+            return None
+        d = screen[iy + 12:iy + 32, max(ix - 2, 0):ix + 36].astype(np.int16)
+        m = ((d[..., 2] > 180) & (d[..., 1] > 180) & (d[..., 0] < 110)).astype(np.uint8)
+        n, lab, st, _ = cv2.connectedComponentsWithStats(m, 8)
+        out = []
+        for i in sorted(range(1, n), key=lambda i: st[i][0]):
+            x, y, w, h, _a = st[i]
+            if not (6 <= h <= 12 and 1 <= w <= 9):
+                continue
+            g = lab[y:y + h, x:x + w] == i
+            out.append(min(self.digits, key=lambda k: self._diff(g, self.digits[k])))
+        return int("".join(out)) if out else 0
+
+    @staticmethod
+    def _diff(g, t):
+        H, W = max(g.shape[0], t.shape[0]), max(g.shape[1], t.shape[1])
+        a = np.zeros((H, W), bool)
+        b = np.zeros((H, W), bool)
+        a[:g.shape[0], :g.shape[1]] = g
+        b[:t.shape[0], :t.shape[1]] = t
+        return int(np.logical_xor(a, b).sum())
+
+    def need_sell(self, screen):
+        if not self.sell_over:
+            return False
+        n = self.halpas_count(screen)
+        return n is not None and n >= self.sell_over
+
     # ---------- 동작 ----------
     def _click(self, x, y):
         def do(_k):
@@ -117,6 +157,100 @@ class Revive:
         window.press_in(self.hwnd, None, lambda _k: actions.hotkey(keys))
         return True
 
+    def _goto_town(self):
+        """F8 귀환을 눌러 기란 마을에 올 때까지."""
+        key = self.cfg.get("return_key", "f8")
+        for _ in range(10):
+            if self.place(window.capture(self.hwnd)) == "town":
+                return True
+            self._key(key)
+            time.sleep(self.cfg.get("after_return_sec", 1.5))
+        return self.place(window.capture(self.hwnd)) == "town"
+
+    def sell(self, save):
+        """할파스 팔기: 마을 귀환 → 매입상단 NPC → Sell → 숫자 입력 → Sell. 팔리면 True (마을에 있는 채로 끝남)."""
+        c = self.cfg
+        key = c.get("return_key", "f8")
+        n0 = self.halpas_count(window.capture(self.hwnd))
+        self.log(f"할파스 {n0}개 (기준 {self.sell_over}개 이상) → 마을 가서 팔기")
+        save("sell_start")
+        self._goto_town()
+        i = 0
+        while c.get("max_tries", 0) <= 0 or i < c["max_tries"]:
+            i += 1
+            s = window.capture(self.hwnd)
+            if self.dead(s):
+                return False
+            n = self.halpas_count(s)
+            if n is not None and n < self.sell_over:
+                self.log(f"할파스 {n}개 → 판매 완료")
+                return True
+            if self.place(s) != "town":
+                self._goto_town()
+                continue
+            t, m = self.shop
+            v, (x, y) = self._find(s, t, m, (0, 40, 800, 450))
+            if v < c.get("npc_threshold", 0.85):
+                self.log(f"매입상단 안 보임 → {key.upper()} 귀환 ({i}번째)")
+                self._key(key)
+                time.sleep(c.get("after_return_sec", 1.5))
+                continue
+            ox, oy = c.get("shop_click_offset", [28, 44])
+            btn = None
+            for k in range(c.get("clicks_per_spot", 2)):
+                if k:
+                    v2, (x2, y2) = self._find(window.capture(self.hwnd), t, m, (0, 40, 800, 450))
+                    if v2 >= c.get("npc_threshold", 0.85):
+                        x, y = x2, y2
+                self.log(f"매입상단 찾음 → 클릭 ({x + ox},{y + oy})")
+                self._click(x + ox, y + oy)
+                btn = self._wait(lambda s: self._hit(s, self.shop_btn, (0, 30, 400, 400)), c.get("menu_wait_sec", 3))
+                if btn:
+                    break
+            if not btn:
+                self.log(f"대화창 안 뜸 (멀어서?) → {key.upper()} 귀환 ({i}번째)")
+                self._key(key)
+                time.sleep(c.get("after_return_sec", 1.5))
+                continue
+            self.log("Sell 클릭")
+            self._click(btn[0] + 35, btn[1] + 38)
+            row = self._wait(lambda s: self._hit(s, self.row_icon, (0, 40, 300, 400)), 3)
+            if not row:
+                self.log("판매 목록이 안 뜸. 다시 시도합니다.")
+                save("sell_no_list")
+                continue
+            s = window.capture(self.hwnd)
+            n = self.halpas_count(s) or n0 or 0
+            qx, qy = c.get("sell_qty_offset", [169, 24])
+            self.log(f"수량 칸 클릭 → {n} 입력")
+            self._click(row[0] + qx, row[1] + qy)
+
+            def typing(_k):
+                for _ in range(6):
+                    actions.press("backspace")
+                for ch in str(n):
+                    actions.press(ch)
+            window.press_in(self.hwnd, None, typing)
+            time.sleep(0.3)
+            ok = self._hit(window.capture(self.hwnd), self.ok_btn, (150, 300, 300, 420))
+            if not ok:
+                self.log("아래 Sell 버튼을 못 찾음. 다시 시도합니다.")
+                save("sell_no_ok")
+                continue
+            self.log("아래 Sell 클릭 → 팔기")
+            self._click(ok[0] + 15, ok[1] + 8)
+            done = self._wait(lambda s: (self.halpas_count(s) or 0) < self.sell_over or None, 5)
+            if done:
+                self.log("판매 완료")
+                return True
+            self.log("팔렸는지 확인 못함. 다시 시도합니다.")
+            save("sell_not_sold")
+        return False
+
+    def _hit(self, screen, tpl, box, th=0.85):
+        v, (x, y) = self._find(screen, tpl, box=box)
+        return (x, y) if v >= th else None
+
     def run(self, pos, save):
         """pos: 리스타트 버튼 위치 (None이면 리스타트 없이 NPC부터). 성공하면 True."""
         c = self.cfg
@@ -132,6 +266,10 @@ class Revive:
             s = window.capture(self.hwnd)
             if self.place(s) == self.target:
                 return self._start_hunt()  # 이미 도착해 있음
+
+        if self.need_sell(window.capture(self.hwnd)):
+            if not self.sell(save):
+                return False
 
         i = 0
         while c.get("max_tries", 0) <= 0 or i < c["max_tries"]:  # 0이면 성공할 때까지 계속

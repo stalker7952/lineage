@@ -111,12 +111,19 @@ class App:
         self.btn_friend = tk.Button(opt, text="우리 혈맹 마크", font=font, command=lambda: self.add_mark(friend=True))
         self.btn_friend.pack(side="left", padx=2)
         tk.Button(opt, text="설명서", font=font, command=self.open_manual).pack(side="left", padx=2)
-        tk.Label(opt2, text="죽으면 자동 복귀:", font=font).pack(side="left")
+        tk.Label(opt2, text="자동 복귀(죽음):", font=font).pack(side="left")
         self.ret = ttk.Combobox(opt2, state="readonly", width=10, font=font,
                                 values=["끔", "기감 1층", "기감 4층"])
         self.ret.current(0)
         self.ret.pack(side="left", padx=2)
-        tk.Label(opt2, text="(리스타트 → 초급 던전 NPC → 사냥터 → Alt+G)", font=font, fg="#888").pack(side="left", padx=4)
+        self.sell = tk.BooleanVar(value=False)
+        self.chk_sell = tk.Checkbutton(opt2, text="할파스", variable=self.sell, font=font)
+        self.chk_sell.pack(side="left", padx=(8, 0))
+        self.sell_n = tk.Spinbox(opt2, from_=100, to=9999, increment=100, width=5, font=font)
+        self.sell_n.delete(0, "end")
+        self.sell_n.insert(0, "600")
+        self.sell_n.pack(side="left")
+        tk.Label(opt2, text="개 넘으면 팔기", font=font).pack(side="left")
         self.status = tk.Label(opt, text="● 정지됨", font=("맑은 고딕", 9, "bold"), fg="#888")
         self.status.pack(side="right", padx=4)
 
@@ -258,8 +265,16 @@ class App:
         r = self.ret.current()
         if r > 0:
             args += ["--auto-return", ["", "1f", "4f"][r]]
+            if self.sell.get():
+                try:
+                    n = max(1, int(self.sell_n.get()))
+                except ValueError:
+                    n = 600
+                args += ["--sell-over", str(n)]
+        elif self.sell.get():
+            self.write("할파스 팔기는 '죽으면 자동 복귀'에서 사냥터를 골라야 켜집니다.", "info")
         self.proc = self.run(args, "escape_end")
-        for w in (self.btn_start, self.combo, self.btn_find, self.chk, self.ret):
+        for w in (self.btn_start, self.combo, self.btn_find, self.chk, self.ret, self.chk_sell, self.sell_n):
             w.configure(state="disabled")
         self.btn_stop.configure(state="normal")
         self.status.configure(text="● 감시 중", fg="#2e7d32")
@@ -280,6 +295,8 @@ class App:
         self.btn_find.configure(state="normal")
         self.chk.configure(state="normal")
         self.ret.configure(state="readonly")
+        self.chk_sell.configure(state="normal")
+        self.sell_n.configure(state="normal")
         self.btn_stop.configure(state="disabled")
         self.status.configure(text="● 정지됨", fg="#888")
 

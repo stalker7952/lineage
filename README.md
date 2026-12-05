@@ -52,7 +52,7 @@ python main.py          # 실제 실행
 - (끔, 게임 자체 기능 사용) HP가 70% 아래로 떨어짐
 - 내 캐릭터에서 `danger_radius`(125px) 안쪽에 등록해 둔 혈맹 마크가 보임 (`clan_mark`, 마크 사진은 `templates/clans/`에 저장. 이름은 마우스를 올려야만 보여서 이름 색 감지는 끔)
 
-- 모양과 상관없이 마크 크기(8~16px)의 작고 색이 진한 그림이 위험 거리 안에 2번 연속 보임 (`any_mark`). 잘못 잡히는 몬스터는 `templates/ignore/`에 등록. 텔레포트할 때마다 화면을 `macro/logs/`에 저장
+- 모양과 상관없이 마크 크기(8~16px)의 작고 색이 진한 그림이 위험 거리 안에 2번 연속 보임 (`any_mark`). 네모난 마크는 16x12 테두리로도 찾음. 잘못 잡히는 몬스터는 `templates/ignore/`에 등록. 텔레포트할 때마다 화면을 `macro/logs/`에 저장
 
 ```
 python escape.py --test     # 3초 뒤 F7 한 번 눌러 보기

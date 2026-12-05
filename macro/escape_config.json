@@ -55,6 +55,8 @@
     "need_frames_in_a_row": 2,
     "ignore_folder": "templates/ignore",
     "ignore_threshold": 0.75,
-    "save_screenshot_on_teleport": true
+    "save_screenshot_on_teleport": true,
+    "rect_detect": true,
+    "rect_min_edge": 150
   }
 }

@@ -90,7 +90,37 @@ def find_any_mark(screen, cfg_any, cfg_pos, ignores):
             continue
         if best is None or dist < best[2]:
             best = (cx, cy, dist)
+    if cfg_any.get("rect_detect"):
+        for x, y in _rect_candidates(area, cfg_any["rect_min_edge"]):
+            cx, cy = x0 + x + 8, y0 + y + 6
+            dist = ((cx - mx) ** 2 + (cy - my) ** 2) ** 0.5
+            if not (cfg_pos["ignore_radius"] < dist <= cfg_pos["danger_radius"]):
+                continue
+            if _is_ignored(screen, x0 + x, y0 + y, 16, 12, ignores, cfg_any["ignore_threshold"]):
+                continue
+            if best is None or dist < best[2]:
+                best = (cx, cy, dist)
     return best
+
+
+def _rect_candidates(area, min_edge, W=16, H=12):
+    """혈맹 마크 크기(16x12) 네모의 테두리 4면이 모두 주변과 뚜렷하게 다른 자리를 찾는다 (네모난 마크용)."""
+    import cv2
+
+    f = area.astype(np.float32)
+    hh, ww = f.shape[:2]
+    dy = np.zeros((hh, ww), np.float32)
+    dy[1:] = np.abs(f[1:] - f[:-1]).sum(axis=2)
+    dx = np.zeros((hh, ww), np.float32)
+    dx[:, 1:] = np.abs(f[:, 1:] - f[:, :-1]).sum(axis=2)
+    top = cv2.filter2D(dy, -1, np.ones((1, W), np.float32) / W, anchor=(0, 0), borderType=cv2.BORDER_CONSTANT)
+    left = cv2.filter2D(dx, -1, np.ones((H, 1), np.float32) / H, anchor=(0, 0), borderType=cv2.BORDER_CONSTANT)
+    ys, xs = hh - H - 1, ww - W - 1
+    if ys <= 0 or xs <= 0:
+        return []
+    score = np.minimum.reduce([top[:ys, :xs], top[H:H + ys, :xs], left[:ys, :xs], left[:ys, W:W + xs]])
+    yy, xx = np.nonzero(score >= min_edge)
+    return list(zip(xx.tolist(), yy.tolist()))
 
 
 def _is_ignored(screen, x, y, w, h, ignores, threshold):

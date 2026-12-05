@@ -1,0 +1,23 @@
+{
+  "window_title_contains": "Lineage Windows Client",
+  "check_interval_sec": 0.3,
+  "teleport_key": "f7",
+  "cooldown_sec": 4,
+
+  "hp": {
+    "enabled": true,
+    "teleport_below_percent": 70,
+    "bar_y": 480,
+    "bar_x_start": 165,
+    "bar_x_end": 285
+  },
+
+  "other_player": {
+    "enabled": false,
+    "region": [0, 45, 800, 470],
+    "ignore_box_around_center": [340, 160, 460, 280],
+    "name_colors_bgr": [],
+    "color_tolerance": 20,
+    "min_pixels": 15
+  }
+}

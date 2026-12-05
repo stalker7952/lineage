@@ -1,0 +1,75 @@
+"""다른 유저가 오거나 HP가 떨어지면 F7(텔레포트)을 누른다.
+
+멈추기: 이 창에서 Ctrl+C, 또는 마우스를 모니터 왼쪽 위 끝으로 옮기기.
+"""
+import json
+import os
+import sys
+import time
+
+os.chdir(os.path.dirname(os.path.abspath(__file__)))
+
+import win32gui
+
+import actions
+import detect
+import window
+
+
+def log(msg):
+    print(time.strftime("[%H:%M:%S]"), msg, flush=True)
+
+
+def main():
+    with open("escape_config.json", encoding="utf-8") as f:
+        cfg = json.load(f)
+
+    hwnd = window.find_window(cfg["window_title_contains"])
+    if not hwnd:
+        log("게임 창을 못 찾았습니다. 지금 열린 창 목록:")
+        for t in window.list_windows():
+            print("   ", t)
+        sys.exit(1)
+
+    if "--test" in sys.argv:
+        log("시험: 3초 뒤 텔레포트 키를 한 번 누릅니다")
+        window.bring_to_front(hwnd)
+        time.sleep(3)
+        actions.press(cfg["teleport_key"])
+        return
+
+    log("감시 시작. 멈추려면 Ctrl+C")
+    last_tp = 0.0
+    while True:
+        if not win32gui.IsWindow(hwnd):
+            log("게임 창이 닫혔습니다. 종료합니다.")
+            break
+        screen = window.capture(hwnd)
+        reason = None
+
+        if cfg["hp"]["enabled"]:
+            hp = detect.hp_percent(screen, cfg["hp"])
+            if 0 < hp < cfg["hp"]["teleport_below_percent"]:
+                reason = f"HP {hp:.0f}%"
+
+        op = cfg["other_player"]
+        if not reason and op["enabled"] and op["name_colors_bgr"]:
+            n = detect.other_player_pixels(screen, op)
+            if n >= op["min_pixels"]:
+                reason = f"다른 유저 감지 (점 {n}개)"
+
+        if reason and time.time() - last_tp > cfg["cooldown_sec"]:
+            log(f"{reason} → {cfg['teleport_key'].upper()} 텔레포트")
+            if win32gui.GetForegroundWindow() != hwnd:
+                window.bring_to_front(hwnd)
+            actions.press(cfg["teleport_key"])
+            last_tp = time.time()
+
+        time.sleep(cfg["check_interval_sec"])
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except KeyboardInterrupt:
+        log("멈췄습니다.")

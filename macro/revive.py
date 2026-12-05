@@ -70,8 +70,19 @@ class Revive:
             return x + ox, y + oy
         return None
 
+    @staticmethod
+    def _green(img):
+        """메뉴 글자(초록색)만 흰색으로. 마우스를 올려 글자가 밝아져도 모양은 같아서 찾을 수 있음."""
+        a = img.astype(np.int16)
+        return (((a[..., 1] - a[..., 2]) > 40) & (a[..., 1] > 90)).astype(np.uint8) * 255
+
     def find_menu(self, screen):
-        v, (x, y) = self._find(screen, self.menu, box=self.cfg.get("menu_box", [0, 30, 400, 300]))
+        x0, y0, x1, y1 = self.cfg.get("menu_box", [0, 30, 400, 300])
+        area = self._green(screen[y0:y1, x0:x1])
+        r = cv2.matchTemplate(area, self._green(self.menu), cv2.TM_CCOEFF_NORMED)
+        r[~np.isfinite(r)] = 0
+        _, v, _, p = cv2.minMaxLoc(r)
+        x, y = p[0] + x0, p[1] + y0
         if v >= self.cfg.get("menu_threshold", 0.85):
             h, w = self.menu.shape[:2]
             return x + w // 2, y + h // 2

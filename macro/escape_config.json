@@ -84,7 +84,7 @@
     "save_screenshot_on_teleport": true,
     "rect_detect": true,
     "rect_min_edge": 150,
-    "color_blob_detect": true,
+    "color_blob_detect": false,
     "min_w": 11,
     "max_w": 18,
     "min_h": 8,

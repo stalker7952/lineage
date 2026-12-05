@@ -83,9 +83,12 @@ def main():
     last_buff_check, last_buff_press, buff_miss = 0.0, 0.0, 0
 
     # 죽으면 자동 복귀 (--auto-return 1f / 4f)
+    import revive
     rv, rv_pending, rv_last = None, False, 0.0
+    # 죽은 화면(Restart 창)이나 마을(안전지대)에서는 자동 텔레포트를 멈춤 (자동 복귀를 안 켜도)
+    town_chk = revive.Revive(cfg.get("auto_return", {}), None, hwnd, log)
+    paused, last_pchk = False, 0.0
     if "--auto-return" in sys.argv:
-        import revive
         tgt = sys.argv[sys.argv.index("--auto-return") + 1]
         rv = revive.Revive(cfg.get("auto_return", {}), tgt, hwnd, log)
         log(f"죽으면 자동 복귀 켬: 리스타트 → NPC → {revive.NAMES[tgt]} → Alt+G")
@@ -133,6 +136,21 @@ def main():
             if rv_pending:  # 마을에서 다시 시도 기다리는 중: 텔레포트는 안 함
                 time.sleep(0.2)
                 continue
+
+        # 죽었거나 마을이면 텔레포트 멈춤 (0.3초마다 확인)
+        if time.time() - last_pchk > 0.3:
+            last_pchk = time.time()
+            dead_now = town_chk.dead(screen) is not None
+            now_p = dead_now or town_chk.place(screen) == "town"
+            if now_p != paused:
+                paused = now_p
+                log(("죽음 화면" if dead_now else "마을(안전지대)") + ": 자동 텔레포트 잠시 멈춤" if paused
+                    else "마을 밖: 자동 텔레포트 다시 켬")
+                last_tp, landed, prev_small = 0.0, True, None
+                streak = pstreak = 0
+        if paused:
+            time.sleep(0.1)
+            continue
 
         # 최근 화면을 계속 저장 (죽었을 때 무슨 일이 있었는지 확인용). 오래된 것은 덮어씀
         if rs.get("enabled") and time.time() - last_save >= rs["every_sec"]:

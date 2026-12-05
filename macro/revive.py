@@ -29,7 +29,7 @@ class Revive:
         self.cfg, self.target, self.hwnd, self.log = cfg, target, hwnd, log
         self.restart = _load("restart_btn")[0]
         self.npc = _load("npc_beginner", True)
-        self.menu = _load("menu_" + target)[0]
+        self.menu = _load("menu_" + target)[0] if target else None
         self.places = {k: _load(v, True) for k, v in PLACES.items()}
 
     # ---------- 화면에서 찾기 ----------

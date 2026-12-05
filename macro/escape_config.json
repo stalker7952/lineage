@@ -90,7 +90,8 @@
     "min_h": 8,
     "max_h": 14,
     "stable_search": 10,
-    "stable_diff": 12
+    "stable_diff": 12,
+    "color_blob_log_only": true
   },
   "recent_screens": {
     "enabled": true,
@@ -118,5 +119,15 @@
     "enabled": true,
     "seconds": 5,
     "keep": 5
+  },
+  "purple_doll": {
+    "enabled": true,
+    "hue_min": 134,
+    "hue_max": 152,
+    "min_saturation": 115,
+    "min_brightness": 80,
+    "min_area": 35,
+    "min_size": 8,
+    "need_frames_in_a_row": 2
   }
 }

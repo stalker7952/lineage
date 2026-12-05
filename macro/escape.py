@@ -51,6 +51,8 @@ def main():
         log(f"모든 마크 감지 켬 (무시할 그림 {len(ignores)}개)")
     os.makedirs("logs", exist_ok=True)
     streak = 0
+    cstreak, last_cand = 0, 0.0
+    pstreak = 0
     rs = cfg.get("recent_screens", {})
     os.makedirs(os.path.join("logs", "recent"), exist_ok=True)
     last_save, save_idx = 0.0, 0
@@ -115,10 +117,31 @@ def main():
                 reason = f"가까이 다른 유저 ({hit[0]}, 거리 {hit[1]:.0f}px)"
 
         if not reason and am["enabled"]:
-            hit = detect.find_any_mark(screen, am, cm_now, ignores)
+            log_only = am.get("color_blob_detect") and am.get("color_blob_log_only")
+            hit = detect.find_any_mark(screen, dict(am, color_blob_detect=False) if log_only else am, cm_now, ignores)
+            if log_only:
+                # 새 방법은 시험 중: F7은 누르지 않고 "이걸 마크로 봤다"는 사진만 저장
+                chit = detect.find_any_mark(screen, dict(am, rect_detect=False), cm_now, ignores)
+                cstreak = cstreak + 1 if chit else 0
+                if chit and cstreak >= am["need_frames_in_a_row"] and time.time() - last_cand > 2:
+                    import imgio
+                    last_cand = time.time()
+                    cx_, cy_ = int(chit[0]), int(chit[1])
+                    log(f"[시험] 마크 후보 (위치 {cx_},{cy_}, 거리 {chit[2]:.0f}px) - F7 안 누름, 사진 저장")
+                    os.makedirs(os.path.join("logs", "candidates"), exist_ok=True)
+                    crop = screen[max(cy_ - 40, 0):cy_ + 40, max(cx_ - 50, 0):cx_ + 50]
+                    imgio.imwrite(os.path.join("logs", "candidates", time.strftime(f"c_%m%d_%H%M%S_{cx_}_{cy_}.png")), crop)
+                    imgio.imwrite(os.path.join("logs", "candidates", time.strftime(f"c_%m%d_%H%M%S_full.jpg")), screen)
             streak = streak + 1 if hit else 0
             if hit and streak >= am["need_frames_in_a_row"]:
                 reason = f"가까이 마크 크기 그림 (위치 {hit[0]},{hit[1]}, 거리 {hit[2]:.0f}px)"
+
+        pd = cfg.get("purple_doll", {})
+        if not reason and pd.get("enabled"):
+            phit = detect.find_purple_doll(screen, pd, cm_now)
+            pstreak = pstreak + 1 if phit else 0
+            if phit and pstreak >= pd.get("need_frames_in_a_row", 2):
+                reason = f"가까이 보라색 인형 (위치 {phit[0]},{phit[1]}, 거리 {phit[2]:.0f}px)"
 
         t_det += time.time() - _t1
         op = cfg["other_player"]

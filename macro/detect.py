@@ -189,7 +189,8 @@ def find_any_mark(screen, cfg_any, cfg_pos, ignores):
                 continue
             if best is None or dist < best[2]:
                 best = (cx, cy, dist)
-    _prev["screen"] = screen
+    if cfg_any.get("color_blob_detect", True):
+        _prev["screen"] = screen
     if cfg_any.get("rect_detect"):
         for x, y in _rect_candidates(area, cfg_any["rect_min_edge"]):
             cx, cy = x0 + x + 8, y0 + y + 6
@@ -204,6 +205,34 @@ def find_any_mark(screen, cfg_any, cfg_pos, ignores):
 
 
 _prev = {"screen": None}
+
+
+def find_purple_doll(screen, cfg_pd, cfg_pos):
+    """보라색 인형(할파스 등)을 색으로 찾는다. 강한 유저가 데리고 다님.
+    기감 바닥은 회색·갈색이라 진한 보라색이 거의 없다. 내 파란 공격 이펙트는 색이 더 푸르고 옅어서 빠진다.
+    가장 가까운 것의 (x, y, 거리) 또는 None."""
+    import cv2
+
+    x0, y0, x1, y1 = search_box(cfg_pos)
+    mx, my = cfg_pos["my_position"]
+    hsv = cv2.cvtColor(screen[y0:y1, x0:x1], cv2.COLOR_BGR2HSV)
+    h, s, v = hsv[:, :, 0], hsv[:, :, 1], hsv[:, :, 2]
+    m = ((h >= cfg_pd["hue_min"]) & (h <= cfg_pd["hue_max"])
+         & (s > cfg_pd["min_saturation"]) & (v > cfg_pd["min_brightness"])).astype(np.uint8)
+    m = cv2.morphologyEx(m, cv2.MORPH_CLOSE, np.ones((3, 3), np.uint8))
+    n, _, st, _ = cv2.connectedComponentsWithStats(m, 8)
+    best = None
+    for i in range(1, n):
+        x, y, w, hh, a = st[i]
+        if a < cfg_pd["min_area"] or max(w, hh) < cfg_pd["min_size"]:
+            continue
+        cx, cy = x0 + x + w // 2, y0 + y + hh // 2
+        dist = ((cx - mx) ** 2 + (cy - my) ** 2) ** 0.5
+        if not (cfg_pos["ignore_radius"] < dist <= cfg_pos["danger_radius"]) or in_ignore_box(cx, cy, cfg_pos):
+            continue
+        if best is None or dist < best[2]:
+            best = (cx, cy, dist)
+    return best
 
 
 def _stable_candidates(screen, area, stats, n, x0, y0, cfg_any):

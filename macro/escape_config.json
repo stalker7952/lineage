@@ -1,8 +1,8 @@
 {
   "window_title_contains": "Lineage Windows Client",
-  "check_interval_sec": 0.1,
+  "check_interval_sec": 0.03,
   "teleport_key": "f7",
-  "cooldown_sec": 4,
+  "cooldown_sec": 1.0,
   "hp": {
     "enabled": false,
     "teleport_below_percent": 70,
@@ -43,7 +43,7 @@
       215
     ],
     "ignore_radius": 40,
-    "danger_radius": 160,
+    "danger_radius": 200,
     "ignore_boxes": [
       [
         402,

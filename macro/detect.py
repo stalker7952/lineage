@@ -134,7 +134,20 @@ def _rect_candidates(area, min_edge, W=16, H=12):
         return []
     score = np.minimum.reduce([top[:ys, :xs], top[H:H + ys, :xs], left[:ys, :xs], left[:ys, W:W + xs]])
     yy, xx = np.nonzero(score >= min_edge)
-    return list(zip(xx.tolist(), yy.tolist()))
+    # 더 큰 그림(창 테두리, 아이콘 칸, 글자 상자 등)은 테두리 선이 16x12 밖으로 이어진다.
+    # 마크는 딱 16x12에서 끝나므로, 모서리 바깥 4칸으로 선이 이어지면 버린다.
+    e = 4
+    eh = cv2.filter2D(dy, -1, np.ones((1, e), np.float32) / e, anchor=(0, 0), borderType=cv2.BORDER_CONSTANT)
+    ev = cv2.filter2D(dx, -1, np.ones((e, 1), np.float32) / e, anchor=(0, 0), borderType=cv2.BORDER_CONSTANT)
+    out = []
+    for x, y in zip(xx.tolist(), yy.tolist()):
+        if x < e or y < e or x + W + e >= ww or y + H + e >= hh:
+            continue
+        ext = max(eh[y, x - e], eh[y, x + W], eh[y + H, x - e], eh[y + H, x + W],
+                  ev[y - e, x], ev[y + H, x], ev[y - e, x + W], ev[y + H, x + W])
+        if ext < score[y, x] * 0.6:
+            out.append((x, y))
+    return out
 
 
 def _is_ignored(screen, x, y, w, h, ignores, threshold):

@@ -58,7 +58,7 @@ def find_clan_mark(screen, marks, cfg):
         for x, y in zip(xs, ys):
             cx, cy = x0 + x + tw // 2, y0 + y + th // 2
             dist = ((cx - mx) ** 2 + (cy - my) ** 2) ** 0.5
-            if cfg["ignore_radius"] < dist <= cfg["danger_radius"]:
+            if cfg["ignore_radius"] < dist <= cfg["danger_radius"] and not in_ignore_box(cx, cy, cfg):
                 if best is None or dist < best[1]:
                     best = (name, dist, float(res[y, x]))
     return best
@@ -87,7 +87,7 @@ def find_any_mark(screen, cfg_any, cfg_pos, ignores):
             continue
         cx, cy = x0 + x + w // 2, y0 + y + h // 2
         dist = ((cx - mx) ** 2 + (cy - my) ** 2) ** 0.5
-        if not (cfg_pos["ignore_radius"] < dist <= cfg_pos["danger_radius"]):
+        if not (cfg_pos["ignore_radius"] < dist <= cfg_pos["danger_radius"]) or in_ignore_box(cx, cy, cfg_pos):
             continue
         if _is_ignored(screen, x0 + x, y0 + y, w, h, ignores, cfg_any["ignore_threshold"]):
             continue
@@ -97,7 +97,7 @@ def find_any_mark(screen, cfg_any, cfg_pos, ignores):
         for x, y in _rect_candidates(area, cfg_any["rect_min_edge"]):
             cx, cy = x0 + x + 8, y0 + y + 6
             dist = ((cx - mx) ** 2 + (cy - my) ** 2) ** 0.5
-            if not (cfg_pos["ignore_radius"] < dist <= cfg_pos["danger_radius"]):
+            if not (cfg_pos["ignore_radius"] < dist <= cfg_pos["danger_radius"]) or in_ignore_box(cx, cy, cfg_pos):
                 continue
             if _is_ignored(screen, x0 + x, y0 + y, 16, 12, ignores, cfg_any["ignore_threshold"]):
                 continue
@@ -137,5 +137,13 @@ def _is_ignored(screen, x, y, w, h, ignores, threshold):
         if win.shape[0] < th or win.shape[1] < tw:
             continue
         if cv2.matchTemplate(win, tpl, cv2.TM_CCOEFF_NORMED).max() >= threshold:
+            return True
+    return False
+
+
+def in_ignore_box(x, y, cfg_pos):
+    """(x, y)가 무시 구역(내 캐릭터 옆 경험치·아데나 글자 등) 안이면 True."""
+    for bx0, by0, bx1, by1 in cfg_pos.get("ignore_boxes", []):
+        if bx0 <= x <= bx1 and by0 <= y <= by1:
             return True
     return False

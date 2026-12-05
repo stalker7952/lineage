@@ -43,7 +43,15 @@
       215
     ],
     "ignore_radius": 40,
-    "danger_radius": 125
+    "danger_radius": 125,
+    "ignore_boxes": [
+      [
+        402,
+        178,
+        480,
+        218
+      ]
+    ]
   },
   "any_mark": {
     "enabled": true,

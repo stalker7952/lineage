@@ -4,3 +4,5 @@ macro/screen_*.png
 macro/screenshot_*.png
 macro/range.png
 macro/hp_check.png
+macro/build_tmp/
+macro/LineageTeleport/

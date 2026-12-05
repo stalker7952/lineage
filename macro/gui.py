@@ -17,7 +17,11 @@ import time
 import tkinter as tk
 from tkinter import messagebox, scrolledtext, ttk
 
-HERE = os.path.dirname(os.path.abspath(__file__))
+FROZEN = getattr(sys, "frozen", False)  # exe로 만들어 실행 중인지
+# exe여도 설정·마크 사진은 exe 옆(macro 폴더)에 있는 것을 쓴다 → 마크 추가·설정 변경이 그대로 됨
+HERE = os.path.dirname(sys.executable if FROZEN else os.path.abspath(__file__))
+if FROZEN and not os.path.exists(os.path.join(HERE, "escape_config.json")):
+    HERE = os.path.dirname(HERE)  # exe가 macro\LineageTeleport\ 안에 있으면 한 칸 위가 macro 폴더
 os.chdir(HERE)
 sys.path.insert(0, HERE)
 
@@ -104,6 +108,7 @@ class App:
         self.chk.pack(side="left", padx=4)
         self.btn_friend = tk.Button(opt, text="우리 혈맹 마크 등록", font=font, command=lambda: self.add_mark(friend=True))
         self.btn_friend.pack(side="left", padx=2)
+        tk.Button(opt, text="사용설명서", font=font, command=self.open_manual).pack(side="left", padx=2)
         self.status = tk.Label(opt, text="● 정지됨", font=("맑은 고딕", 9, "bold"), fg="#888")
         self.status.pack(side="right", padx=4)
 
@@ -210,7 +215,9 @@ class App:
 
     def run(self, args, end_kind):
         env = dict(os.environ, PYTHONIOENCODING="utf-8", PYTHONUNBUFFERED="1")
-        p = subprocess.Popen([python_exe(), "-u"] + args, cwd=HERE, env=env,
+        # exe면 자기 자신을 "--run 파일" 로 한 번 더 실행 (파이썬이 따로 없어도 됨)
+        cmd = [sys.executable, "--run"] + args if FROZEN else [python_exe(), "-u"] + args
+        p = subprocess.Popen(cmd, cwd=HERE, env=env,
                              stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                              creationflags=NO_WINDOW if os.name == "nt" else 0)
 
@@ -283,6 +290,13 @@ class App:
             self.stop(quiet=True)
             self.root.after(500, self.start)
 
+    def open_manual(self):
+        path = os.path.join(HERE, "0_START_HERE.txt")
+        try:
+            os.startfile(path)  # 메모장으로 열림
+        except Exception as ex:
+            self.write(f"설명서를 못 열었습니다: {ex}", "info")
+
     def on_close(self):
         if self.proc and self.proc.poll() is None:
             if not messagebox.askyesno("닫기", "자동 텔레포트가 켜져 있습니다. 끄고 닫을까요?"):
@@ -293,7 +307,33 @@ class App:
         self.root.destroy()
 
 
+def run_script():
+    """exe 안에서 매크로(escape.py)나 마크 추가(tools/save_mark.py)를 돌린다: 실행파일 --run 파일 [옵션...]"""
+    import runpy
+    k = sys.argv.index("--run")
+    path = os.path.join(HERE, sys.argv[k + 1])
+    sys.argv = [path] + sys.argv[k + 2:]
+    if sys.stdout is None:  # 창 모드 exe는 출력이 없을 수 있어서 버튼 창으로 가는 통로에 직접 연결
+        try:
+            import msvcrt
+
+            import win32api
+            fd = msvcrt.open_osfhandle(win32api.GetStdHandle(-11), os.O_WRONLY)
+            sys.stdout = sys.stderr = os.fdopen(fd, "w", encoding="utf-8", buffering=1)
+        except Exception:
+            pass
+    runpy.run_path(path, run_name="__main__")
+
+
+if False:  # exe 만들 때 필요한 부품을 같이 넣으라는 표시 (실행은 안 됨)
+    import actions, detect, imgio, window  # noqa
+    import cv2, mss, numpy, pydirectinput, win32api, win32con, win32event, win32gui, winerror  # noqa
+
+
 if __name__ == "__main__":
+    if "--run" in sys.argv:
+        run_script()
+        sys.exit(0)
     root = tk.Tk()
     App(root)
     root.mainloop()

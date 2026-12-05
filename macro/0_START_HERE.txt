@@ -70,3 +70,10 @@
 - 사진 기록은 logs\win1, logs\win2 로 나뉘어 저장됩니다.
 - 내 캐릭터들끼리 같은 혈맹이면 [우리 혈맹 마크 등록]으로 그 마크를 한 번 등록 → 그 마크에는 반응 안 함.
 - 이 캐릭터가 보라색 인형을 데리고 다니면 [내 인형이 보라색]에 체크 → 가까이 있는 보라색 인형 1마리는 무시.
+
+[exe 파일로 만들기 - 7_make_exe.bat]
+- 7_make_exe.bat 실행 → 몇 분 뒤 macro\LineageTeleport\LineageTeleport.exe 가 생깁니다.
+- 이후로는 이 exe 만 실행하면 버튼 창이 뜹니다 (관리자 권한 자동 요청). 바탕화면에 바로가기를 만들어 두세요.
+- 마크 사진(templates), 설정(escape_config.json), 기록(logs)은 그대로 macro 폴더에 있어서 마크 추가가 똑같이 됩니다.
+- exe 파일이나 LineageTeleport 폴더를 macro 폴더 밖으로 옮기지 마세요.
+- 버튼 창의 [사용설명서] 버튼을 누르면 이 파일이 열립니다.

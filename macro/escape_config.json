@@ -67,5 +67,10 @@
     "rect_detect": true,
     "rect_min_edge": 150,
     "color_blob_detect": false
+  },
+  "recent_screens": {
+    "enabled": true,
+    "every_sec": 2,
+    "keep": 30
   }
 }

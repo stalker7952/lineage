@@ -49,6 +49,9 @@ def main():
         log(f"모든 마크 감지 켬 (무시할 그림 {len(ignores)}개)")
     os.makedirs("logs", exist_ok=True)
     streak = 0
+    rs = cfg.get("recent_screens", {})
+    os.makedirs(os.path.join("logs", "recent"), exist_ok=True)
+    last_save, save_idx = 0.0, 0
     log("감시 시작. 멈추려면 Ctrl+C")
     last_tp = 0.0
     while True:
@@ -57,6 +60,13 @@ def main():
             break
         screen = window.capture(hwnd)
         reason = None
+
+        # 최근 화면을 계속 저장 (죽었을 때 무슨 일이 있었는지 확인용). 오래된 것은 덮어씀
+        if rs.get("enabled") and time.time() - last_save >= rs["every_sec"]:
+            import imgio
+            save_idx = save_idx % rs["keep"] + 1
+            imgio.imwrite(os.path.join("logs", "recent", f"recent_{save_idx:02d}.png"), screen)
+            last_save = time.time()
 
         if cfg["hp"]["enabled"]:
             hp = detect.hp_percent(screen, cfg["hp"])

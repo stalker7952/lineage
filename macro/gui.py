@@ -27,7 +27,7 @@ except Exception:
     pass
 
 NO_WINDOW = 0x08000000  # 검은 창 없이 실행 (CREATE_NO_WINDOW)
-W, H = 800, 300  # 이 창 크기 (게임 창 아래에 들어가게 작게)
+W, H = 800, 220  # 이 창 크기 (게임 창 아래에 들어가게 작게)
 
 
 def python_exe():
@@ -75,7 +75,7 @@ class App:
 
         root.title("리니지 자동 텔레포트")
         root.geometry(f"{W}x{H}")
-        root.minsize(500, 200)
+        root.minsize(500, 150)
         font = ("맑은 고딕", 9)
         bfont = ("맑은 고딕", 10, "bold")
 
@@ -177,7 +177,7 @@ class App:
             import win32gui
             gl, gt, gr, gb = win32gui.GetWindowRect(self.hwnd)
             sh = self.root.winfo_screenheight()
-            h = max(180, min(H, sh - gb - 50))  # 작업 표시줄 자리는 남김
+            h = max(150, min(H, sh - gb - 90))  # 제목줄·작업 표시줄 자리는 남김
             self.root.geometry(f"{gr - gl}x{h}+{gl}+{gb}")
         except Exception:
             pass

@@ -114,7 +114,8 @@
       45
     ],
     "skip_after_teleport_sec": 10,
-    "recheck_every_sec": 2
+    "recheck_every_sec": 2,
+    "name": "코마"
   },
   "teleport_burst": {
     "enabled": true,
@@ -171,5 +172,21 @@
       169,
       24
     ]
-  }
+  },
+  "extra_buffs": [
+    {
+      "name": "클로버(A)",
+      "icon": "templates/buffs/clover.png",
+      "key": "f10",
+      "check_every_sec": 300,
+      "threshold": 0.75
+    },
+    {
+      "name": "요리(B)",
+      "icon": "templates/buffs/food.png",
+      "key": "f11",
+      "check_every_sec": 300,
+      "threshold": 0.75
+    }
+  ]
 }

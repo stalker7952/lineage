@@ -75,12 +75,15 @@ def main():
     os.makedirs(os.path.join(LOG, "recent"), exist_ok=True)
     last_save, save_idx = 0.0, 0
     bf = cfg.get("buff", {"enabled": False})
-    buff_icon = None
+    # 확인할 버프 목록: 코마 + extra_buffs (각각 따로 시간을 잼)
+    buffs = []
     if bf.get("enabled"):
         import imgio
-        buff_icon = imgio.imread(bf["icon"])
-        log(f"버프 확인 켬: 아이콘이 없으면 {bf['key'].upper()}")
-    last_buff_check, last_buff_press, buff_miss = 0.0, 0.0, 0
+        for b in [dict(bf, name=bf.get("name", "코마"))] + [dict(bf, **e) for e in cfg.get("extra_buffs", []) if e.get("enabled", True)]:
+            b["img"] = imgio.imread(b["icon"])
+            b["last_check"], b["last_press"], b["miss"] = 0.0, 0.0, 0
+            buffs.append(b)
+            log(f"버프 확인 켬: {b['name']} 아이콘이 없으면 {b['key'].upper()} ({b['check_every_sec'] // 60}분마다 확인)")
 
     # 죽으면 자동 복귀 (--auto-return 1f / 4f)
     import revive
@@ -261,18 +264,19 @@ def main():
                 imgio.imwrite(os.path.join(LOG, time.strftime("tp_%m%d_%H%M%S.jpg")), screen)
 
         # 버프 확인 (위험할 때는 건너뜀 → 텔레포트가 항상 먼저)
-        if (buff_icon is not None and not reason
-                # 평소엔 1분마다, 한 번 안 보이면 확실히 하려고 2초마다 다시 확인
-                and time.time() - last_buff_check >= (bf.get("recheck_every_sec", 2) if buff_miss else bf["check_every_sec"])
-                and time.time() - last_tp > bf.get("skip_after_teleport_sec", 10)  # 텔레포트 직후 로딩 화면은 건너뜀
-                and detect.buff_bar_visible(screen, bf)):
-            last_buff_check = time.time()
-            sc = detect.buff_score(screen, buff_icon, bf)
-            buff_miss = buff_miss + 1 if sc < bf["threshold"] else 0
-            if buff_miss >= bf["missing_times_in_a_row"] and time.time() - last_buff_press > bf["cooldown_sec"]:
-                log(f"버프 아이콘 없음 (일치도 {sc:.2f}) → {bf['key'].upper()}")
-                window.press_in(hwnd, bf["key"], actions.press)
-                last_buff_press, buff_miss = time.time(), 0
+        for b in buffs:
+            if (not reason
+                    # 평소엔 정해진 시간마다, 한 번 안 보이면 확실히 하려고 2초마다 다시 확인
+                    and time.time() - b["last_check"] >= (b.get("recheck_every_sec", 2) if b["miss"] else b["check_every_sec"])
+                    and time.time() - last_tp > b.get("skip_after_teleport_sec", 10)  # 텔레포트 직후 로딩 화면은 건너뜀
+                    and detect.buff_bar_visible(screen, b)):
+                b["last_check"] = time.time()
+                sc = detect.buff_score(screen, b["img"], b)
+                b["miss"] = b["miss"] + 1 if sc < b["threshold"] else 0
+                if b["miss"] >= b["missing_times_in_a_row"] and time.time() - b["last_press"] > b["cooldown_sec"]:
+                    log(f"{b['name']} 버프 아이콘 없음 (일치도 {sc:.2f}) → {b['key'].upper()}")
+                    window.press_in(hwnd, b["key"], actions.press)
+                    b["last_press"], b["miss"] = time.time(), 0
 
         time.sleep(cfg["check_interval_sec"])
 

@@ -32,11 +32,11 @@ def load_clan_marks(folder):
     import glob
     import os
 
-    import cv2
+    import imgio
 
     marks = []
     for path in sorted(glob.glob(os.path.join(folder, "*.png"))):
-        img = cv2.imread(path, cv2.IMREAD_COLOR)
+        img = imgio.imread(path)
         if img is not None:
             marks.append((os.path.basename(path), img))
     return marks

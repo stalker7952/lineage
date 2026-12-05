@@ -12,6 +12,8 @@ os.chdir(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 import cv2
 
+import imgio
+
 import window
 
 cfg = json.load(open("config.json", encoding="utf-8"))
@@ -21,5 +23,5 @@ if not hwnd:
     sys.exit(1)
 img = window.capture(hwnd)
 name = time.strftime("screenshot_%H%M%S.png")
-cv2.imwrite(name, img)
+imgio.imwrite(name, img)
 print(f"저장: {name}  크기: {img.shape[1]}x{img.shape[0]}")

@@ -1,9 +1,10 @@
 """버튼 사진 찾기 (OpenCV 템플릿 매칭)."""
 import cv2
+import imgio
 
 
 def load_template(path):
-    img = cv2.imread(path, cv2.IMREAD_COLOR)
+    img = imgio.imread(path)
     if img is None:
         raise FileNotFoundError(f"버튼 사진을 찾을 수 없습니다: {path}")
     return img

@@ -11,6 +11,8 @@ os.chdir(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 import cv2
 
+import imgio
+
 import detect
 import window
 
@@ -24,5 +26,5 @@ h = cfg["hp"]
 print(f"창 크기: {img.shape[1]}x{img.shape[0]}   읽은 HP: {detect.hp_percent(img, h):.0f}%")
 mark = img.copy()
 cv2.line(mark, (h["bar_x_start"], h["bar_y"]), (h["bar_x_end"], h["bar_y"]), (0, 255, 0), 1)
-cv2.imwrite("hp_check.png", mark)
+imgio.imwrite("hp_check.png", mark)
 print("hp_check.png 에 초록 선이 HP 바 위에 그려졌는지 확인하세요.")

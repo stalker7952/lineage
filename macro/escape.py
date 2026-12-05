@@ -86,8 +86,8 @@ def main():
             last_tp = time.time()
             streak = 0
             if am.get("save_screenshot_on_teleport"):
-                import cv2
-                cv2.imwrite(os.path.join("logs", time.strftime("tp_%m%d_%H%M%S.png")), screen)
+                import imgio
+                imgio.imwrite(os.path.join("logs", time.strftime("tp_%m%d_%H%M%S.png")), screen)
 
         time.sleep(cfg["check_interval_sec"])
 

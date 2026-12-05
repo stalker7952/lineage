@@ -16,6 +16,8 @@ os.chdir(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 import cv2
 
+import imgio
+
 import window
 
 args = [a for a in sys.argv[1:] if a != "--ignore"]
@@ -27,7 +29,7 @@ if not hwnd:
     print("창을 못 찾았습니다.")
     sys.exit(1)
 img = window.capture(hwnd)
-cv2.imwrite(f"screen_{name}.png", img)
+imgio.imwrite(f"screen_{name}.png", img)
 
 Z = 2
 big = cv2.resize(img, None, fx=Z, fy=Z, interpolation=cv2.INTER_NEAREST)
@@ -39,5 +41,5 @@ if w == 0 or h == 0:
 crop = img[y // Z:(y + h) // Z, x // Z:(x + w) // Z]
 folder = cfg["any_mark"]["ignore_folder"] if ignore else cfg["clan_mark"]["folder"]
 out = os.path.join(folder, f"{name}.png")
-cv2.imwrite(out, crop)
+imgio.imwrite(out, crop)
 print(f"저장: {out}  크기: {crop.shape[1]}x{crop.shape[0]}")

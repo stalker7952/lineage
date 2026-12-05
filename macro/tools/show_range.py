@@ -13,6 +13,8 @@ os.chdir(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 import cv2
 
+import imgio
+
 import window
 
 cfg = json.load(open("escape_config.json", encoding="utf-8"))
@@ -26,5 +28,5 @@ c = tuple(cm["my_position"])
 cv2.circle(img, c, 4, (0, 0, 255), -1)
 cv2.circle(img, c, cm["ignore_radius"], (0, 255, 255), 1)
 cv2.circle(img, c, cm["danger_radius"], (0, 0, 255), 2)
-cv2.imwrite("range.png", img)
-print("range.png 저장. 빨간 원 = 위험 거리, 노란 원 = 내 마크라서 무시하는 범위")
+imgio.imwrite("range.png", img)
+print(os.path.abspath("range.png"), "저장. 빨간 원 = 위험 거리, 노란 원 = 내 마크라서 무시하는 범위")

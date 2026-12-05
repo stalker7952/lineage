@@ -23,6 +23,10 @@ hwnd = window.find_window(cfg["window_title_contains"])
 if not hwnd:
     print("창을 못 찾았습니다.")
     sys.exit(1)
+window.move_console_away(hwnd)
+window.bring_to_front(hwnd)
+import time
+time.sleep(0.5)
 img = window.capture(hwnd)
 c = tuple(cm["my_position"])
 cv2.circle(img, c, 4, (0, 0, 255), -1)

@@ -31,6 +31,8 @@ def main():
             print("   ", t)
         sys.exit(1)
 
+    window.move_console_away(hwnd)
+
     if "--test" in sys.argv:
         log("시험: 3초 뒤 텔레포트 키를 한 번 누릅니다")
         window.bring_to_front(hwnd)

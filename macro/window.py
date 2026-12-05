@@ -70,3 +70,22 @@ def to_screen(hwnd, x, y):
     """창 안쪽 좌표 (x, y)를 모니터 전체 좌표로 바꾼다."""
     left, top, _, _ = client_rect(hwnd)
     return left + x, top + y
+
+
+def move_console_away(game_hwnd):
+    """이 프로그램의 검은 창을 게임 창과 겹치지 않는 곳(게임 창 오른쪽, 자리가 없으면 아래)으로 옮긴다."""
+    con = ctypes.windll.kernel32.GetConsoleWindow()
+    if not con or not game_hwnd:
+        return
+    gl, gt, gr, gb = win32gui.GetWindowRect(game_hwnd)
+    cl, ct, cr, cb = win32gui.GetWindowRect(con)
+    cw, ch = min(cr - cl, 700), min(cb - ct, 400)
+    sw = ctypes.windll.user32.GetSystemMetrics(0)
+    sh = ctypes.windll.user32.GetSystemMetrics(1)
+    if gr + cw <= sw:
+        x, y = gr + 10, gt
+    elif gl - cw >= 0:
+        x, y = gl - cw - 10, gt
+    else:
+        x, y = gl, min(gb + 10, sh - ch)
+    win32gui.MoveWindow(con, x, y, cw, ch, True)

@@ -66,6 +66,8 @@ def main():
     log("감시 시작. 멈추려면 Ctrl+C")
     last_tp = 0.0
     prev_small, landed = None, True
+    tb = cfg.get("teleport_burst", {})
+    burst = BurstSaver(tb) if tb.get("enabled") else None
     loops, t_start = 0, time.time()
     t_cap = t_det = 0.0
     while True:
@@ -134,6 +136,10 @@ def main():
                 and float(np.abs(now_small - prev_small).mean()) > cfg.get("landed_diff", 16)):
             landed = True
             log(f"새 장소 도착 ({(time.time() - last_tp) * 1000:.0f}ms) → 바로 감시")
+            if burst:
+                burst.add(screen, "_LAND")
+        elif burst:
+            burst.add(screen)
         prev_small = now_small
         ready = landed or time.time() - last_tp > cfg["cooldown_sec"]
 
@@ -145,6 +151,9 @@ def main():
             last_tp = time.time()
             streak = 0
             landed = False
+            if burst:
+                burst.start()
+                burst.add(screen, "_F7")
             if am.get("save_screenshot_on_teleport"):
                 import imgio
                 imgio.imwrite(os.path.join("logs", time.strftime("tp_%m%d_%H%M%S.jpg")), screen)
@@ -166,6 +175,46 @@ def main():
                 last_buff_press, buff_miss = time.time(), 0
 
         time.sleep(cfg["check_interval_sec"])
+
+
+class BurstSaver:
+    """F7을 누른 뒤 몇 초 동안 모든 화면을 시간과 함께 저장 (텔레포트에 걸리는 시간 확인용).
+    저장은 따로 일꾼(스레드)이 해서 감시 속도는 거의 그대로다."""
+
+    def __init__(self, cfg):
+        import queue
+        import threading
+        self.cfg = cfg
+        self.q = queue.Queue(maxsize=200)
+        self.until, self.t0, self.folder = 0.0, 0.0, None
+        threading.Thread(target=self._work, daemon=True).start()
+
+    def start(self):
+        import glob
+        import shutil
+        base = os.path.join("logs", "tp_burst")
+        self.folder = os.path.join(base, time.strftime("%m%d_%H%M%S"))
+        os.makedirs(self.folder, exist_ok=True)
+        self.t0 = time.time()
+        self.until = self.t0 + self.cfg.get("seconds", 5)
+        old = sorted(glob.glob(os.path.join(base, "*")))
+        for d in old[:-self.cfg.get("keep", 5)]:
+            shutil.rmtree(d, ignore_errors=True)
+
+    def add(self, screen, note=""):
+        now = time.time()
+        if now < self.until and not self.q.full():
+            name = f"{(now - self.t0) * 1000:+06.0f}ms{note}.jpg"
+            self.q.put((os.path.join(self.folder, name), screen))
+
+    def _work(self):
+        import imgio
+        while True:
+            path, img = self.q.get()
+            try:
+                imgio.imwrite(path, img)
+            except Exception:
+                pass
 
 
 def _small(screen):

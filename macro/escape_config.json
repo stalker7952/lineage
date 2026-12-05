@@ -97,5 +97,10 @@
     ],
     "skip_after_teleport_sec": 10,
     "recheck_every_sec": 2
+  },
+  "teleport_burst": {
+    "enabled": true,
+    "seconds": 5,
+    "keep": 5
   }
 }

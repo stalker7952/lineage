@@ -345,5 +345,9 @@ if __name__ == "__main__":
         run_script()
         sys.exit(0)
     root = tk.Tk()
+    try:
+        root.iconbitmap(default=os.path.join(HERE, "icon.ico"))
+    except Exception:
+        pass
     App(root)
     root.mainloop()

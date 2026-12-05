@@ -3,7 +3,7 @@ chcp 65001 >nul
 cd /d "%~dp0"
 echo exe 파일을 만듭니다. 몇 분 걸립니다.
 pip install pyinstaller
-pyinstaller --noconfirm --clean --onedir --windowed --uac-admin --name LineageTeleport --distpath . --workpath build_tmp --specpath build_tmp gui.py
+pyinstaller --noconfirm --clean --onedir --windowed --uac-admin --name LineageTeleport --icon "%~dp0icon.ico" --distpath . --workpath build_tmp --specpath build_tmp gui.py
 if exist "LineageTeleport\LineageTeleport.exe" (
   echo.
   echo 완성: macro\LineageTeleport\LineageTeleport.exe

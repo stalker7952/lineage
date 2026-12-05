@@ -77,3 +77,5 @@
 - 마크 사진(templates), 설정(escape_config.json), 기록(logs)은 그대로 macro 폴더에 있어서 마크 추가가 똑같이 됩니다.
 - exe 파일이나 LineageTeleport 폴더를 macro 폴더 밖으로 옮기지 마세요.
 - 버튼 창의 [사용설명서] 버튼을 누르면 이 파일이 열립니다.
+- 아이콘 바꾸기: macro 폴더의 icon.ico 를 원하는 .ico 파일로 바꾸고(이름은 icon.ico 그대로) 7_make_exe.bat 을 다시 실행.
+  (그림 파일을 .ico 로 바꾸는 건 인터넷 "png to ico" 변환 사이트를 쓰면 됩니다.)

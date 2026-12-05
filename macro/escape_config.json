@@ -43,7 +43,7 @@
       215
     ],
     "ignore_radius": 40,
-    "danger_radius": 125,
+    "danger_radius": 160,
     "ignore_boxes": [
       [
         402,

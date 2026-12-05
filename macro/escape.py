@@ -52,6 +52,14 @@ def main():
     rs = cfg.get("recent_screens", {})
     os.makedirs(os.path.join("logs", "recent"), exist_ok=True)
     last_save, save_idx = 0.0, 0
+    bf = cfg.get("buff", {"enabled": False})
+    buff_icon = None
+    if bf.get("enabled"):
+        import imgio
+        buff_icon = imgio.imread(bf["icon"])
+        log(f"버프 확인 켬: 아이콘이 없으면 {bf['key'].upper()}")
+    last_buff_check, last_buff_press, buff_miss = 0.0, 0.0, 0
+
     window.bring_to_front(hwnd)  # 시작할 때 게임 창을 맨 앞으로
     log("감시 시작. 멈추려면 Ctrl+C")
     last_tp = 0.0
@@ -116,6 +124,18 @@ def main():
             if am.get("save_screenshot_on_teleport"):
                 import imgio
                 imgio.imwrite(os.path.join("logs", time.strftime("tp_%m%d_%H%M%S.png")), screen)
+
+        # 버프 확인 (위험할 때는 건너뜀 → 텔레포트가 항상 먼저)
+        if buff_icon is not None and not reason and time.time() - last_buff_check >= bf["check_every_sec"]:
+            last_buff_check = time.time()
+            sc = detect.buff_score(screen, buff_icon, bf)
+            buff_miss = buff_miss + 1 if sc < bf["threshold"] else 0
+            if buff_miss >= bf["missing_times_in_a_row"] and time.time() - last_buff_press > bf["cooldown_sec"]:
+                log(f"버프 아이콘 없음 (일치도 {sc:.2f}) → {bf['key'].upper()}")
+                if win32gui.GetForegroundWindow() != hwnd:
+                    window.bring_to_front(hwnd)
+                actions.press(bf["key"])
+                last_buff_press, buff_miss = time.time(), 0
 
         time.sleep(cfg["check_interval_sec"])
 

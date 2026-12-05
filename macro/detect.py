@@ -205,3 +205,11 @@ def in_ignore_box(x, y, cfg_pos):
         if bx0 <= x <= bx1 and by0 <= y <= by1:
             return True
     return False
+
+
+def buff_score(screen, icon, cfg_buff):
+    """위쪽 버프 줄에서 버프 아이콘과 가장 닮은 정도(0~1). 높으면 버프가 걸려 있는 것."""
+    import cv2
+
+    x0, y0, x1, y1 = cfg_buff["bar_region"]
+    return float(cv2.matchTemplate(screen[y0:y1, x0:x1], icon, cv2.TM_CCOEFF_NORMED).max())

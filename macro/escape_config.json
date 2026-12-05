@@ -72,5 +72,20 @@
     "enabled": true,
     "every_sec": 2,
     "keep": 30
+  },
+  "buff": {
+    "enabled": true,
+    "icon": "templates/buffs/coma.png",
+    "key": "f6",
+    "check_every_sec": 2,
+    "missing_times_in_a_row": 2,
+    "cooldown_sec": 30,
+    "threshold": 0.78,
+    "bar_region": [
+      0,
+      0,
+      800,
+      45
+    ]
   }
 }

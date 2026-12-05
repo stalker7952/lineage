@@ -122,8 +122,8 @@
   },
   "purple_doll": {
     "enabled": true,
-    "hue_min": 134,
-    "hue_max": 152,
+    "hue_min": 128,
+    "hue_max": 165,
     "min_saturation": 115,
     "min_brightness": 80,
     "min_area": 35,
@@ -134,6 +134,10 @@
       168,
       436,
       262
-    ]
+    ],
+    "max_area": 150,
+    "max_size": 18,
+    "body_area": 160,
+    "body_near": 45
   }
 }

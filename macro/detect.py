@@ -208,7 +208,7 @@ _prev = {"screen": None}
 
 
 def find_purple_doll(screen, cfg_pd, cfg_pos):
-    """보라색 인형(할파스 등)을 색으로 찾는다. 강한 유저가 데리고 다님.
+    """보라색 인형(할파스)을 색으로 찾는다. 강한 유저가 데리고 다님. 보라색 변신 유저(몸이 큼)는 반응 안 함.
     기감 바닥은 회색·갈색이라 진한 보라색이 거의 없다. 내 파란 공격 이펙트는 색이 더 푸르고 옅어서 빠진다.
     가장 가까운 것의 (x, y, 거리) 또는 None."""
     import cv2
@@ -221,16 +221,23 @@ def find_purple_doll(screen, cfg_pd, cfg_pos):
          & (s > cfg_pd["min_saturation"]) & (v > cfg_pd["min_brightness"])).astype(np.uint8)
     m = cv2.morphologyEx(m, cv2.MORPH_CLOSE, np.ones((3, 3), np.uint8))
     n, _, st, _ = cv2.connectedComponentsWithStats(m, 8)
+    big = [(x0 + st[i][0] + st[i][2] // 2, y0 + st[i][1] + st[i][3] // 2)
+           for i in range(1, n) if st[i][4] >= cfg_pd.get("body_area", 100)]
     best = None
     for i in range(1, n):
         x, y, w, hh, a = st[i]
-        if a < cfg_pd["min_area"] or max(w, hh) < cfg_pd["min_size"]:
+        # 인형 크기만 (보라색 변신 몸·무기처럼 큰 것은 뺌)
+        if not (cfg_pd["min_area"] <= a <= cfg_pd.get("max_area", 90)
+                and cfg_pd["min_size"] <= max(w, hh) <= cfg_pd.get("max_size", 16)):
             continue
         cx, cy = x0 + x + w // 2, y0 + y + hh // 2
+        # 큰 보라색 덩어리(보라색 변신 유저 몸) 바로 옆 조각이면 그 유저의 일부로 보고 뺌
+        if any((cx - bx) ** 2 + (cy - by) ** 2 <= cfg_pd.get("body_near", 45) ** 2 for bx, by in big):
+            continue
         dist = ((cx - mx) ** 2 + (cy - my) ** 2) ** 0.5
         if not (cfg_pos["ignore_radius"] < dist <= cfg_pos["danger_radius"]) or in_ignore_box(cx, cy, cfg_pos):
             continue
-        sb = cfg_pd.get("self_box")  # 내 캐릭터 몸 (나중에 내가 보라색 변신을 해도 반응하지 않게)
+        sb = cfg_pd.get("self_box")  # 내 캐릭터 몸
         if sb and sb[0] <= x0 + x and x0 + x + w <= sb[2] and sb[1] <= y0 + y and y0 + y + hh <= sb[3]:
             continue
         if best is None or dist < best[2]:

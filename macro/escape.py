@@ -127,7 +127,8 @@ def main():
 
         # 버프 확인 (위험할 때는 건너뜀 → 텔레포트가 항상 먼저)
         if (buff_icon is not None and not reason
-                and time.time() - last_buff_check >= bf["check_every_sec"]
+                # 평소엔 1분마다, 한 번 안 보이면 확실히 하려고 2초마다 다시 확인
+                and time.time() - last_buff_check >= (bf.get("recheck_every_sec", 2) if buff_miss else bf["check_every_sec"])
                 and time.time() - last_tp > bf.get("skip_after_teleport_sec", 10)  # 텔레포트 직후 로딩 화면은 건너뜀
                 and detect.buff_bar_visible(screen, bf)):
             last_buff_check = time.time()

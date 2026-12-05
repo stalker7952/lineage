@@ -77,7 +77,7 @@
     "enabled": true,
     "icon": "templates/buffs/coma.png",
     "key": "f6",
-    "check_every_sec": 2,
+    "check_every_sec": 60,
     "missing_times_in_a_row": 3,
     "cooldown_sec": 300,
     "threshold": 0.78,
@@ -87,6 +87,7 @@
       800,
       45
     ],
-    "skip_after_teleport_sec": 10
+    "skip_after_teleport_sec": 10,
+    "recheck_every_sec": 2
   }
 }

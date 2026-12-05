@@ -42,6 +42,28 @@ def load_clan_marks(folder):
     return marks
 
 
+def drop_friends(marks, friends, th=0.9):
+    """등록된 적 마크 중 우리 혈맹 마크와 같은 것은 뺀다 (이름이 달라도 그림이 같으면)."""
+    out = []
+    for name, tpl in marks:
+        same = False
+        for _, f in friends:
+            fh, fw = f.shape[:2]
+            th_, tw_ = tpl.shape[:2]
+            if abs(fh - th_) <= 3 and abs(fw - tw_) <= 3:
+                a = np.ascontiguousarray(tpl[:, :, :3])
+                b = np.ascontiguousarray(f[:, :, :3])
+                big, small = (a, b) if a.shape[0] >= b.shape[0] and a.shape[1] >= b.shape[1] else (b, a)
+                if big.shape[0] >= small.shape[0] and big.shape[1] >= small.shape[1]:
+                    import cv2
+                    if float(cv2.matchTemplate(big, small, cv2.TM_CCOEFF_NORMED).max()) >= th:
+                        same = True
+                        break
+        if not same:
+            out.append((name, tpl))
+    return out
+
+
 def search_box(cfg_pos, pad=20):
     """원(위험 거리) 주변만 찾도록 영역을 줄인다 → 빨라짐."""
     x0, y0, x1, y1 = cfg_pos["region"]
@@ -223,7 +245,7 @@ def find_purple_doll(screen, cfg_pd, cfg_pos):
     n, _, st, _ = cv2.connectedComponentsWithStats(m, 8)
     big = [(x0 + st[i][0] + st[i][2] // 2, y0 + st[i][1] + st[i][3] // 2)
            for i in range(1, n) if st[i][4] >= cfg_pd.get("body_area", 100)]
-    best = None
+    found = []
     for i in range(1, n):
         x, y, w, hh, a = st[i]
         # 인형 크기만 (보라색 변신 몸·무기처럼 큰 것은 뺌)
@@ -240,9 +262,12 @@ def find_purple_doll(screen, cfg_pd, cfg_pos):
         sb = cfg_pd.get("self_box")  # 내 캐릭터 몸
         if sb and sb[0] <= x0 + x and x0 + x + w <= sb[2] and sb[1] <= y0 + y and y0 + y + hh <= sb[3]:
             continue
-        if best is None or dist < best[2]:
-            best = (cx, cy, dist)
-    return best
+        found.append((cx, cy, dist))
+    found.sort(key=lambda f: f[2])
+    # 내 인형도 보라색이면: 내 캐릭터 가까이 있는 1마리는 내 것으로 보고 뺀다
+    if cfg_pd.get("my_doll_purple") and found and found[0][2] <= cfg_pd.get("my_doll_radius", 150):
+        found = found[1:]
+    return found[0] if found else None
 
 
 def _stable_candidates(screen, area, stats, n, x0, y0, cfg_any):

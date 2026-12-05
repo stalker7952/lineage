@@ -71,7 +71,8 @@
         800,
         470
       ]
-    ]
+    ],
+    "friend_folder": "templates/friends"
   },
   "any_mark": {
     "enabled": true,

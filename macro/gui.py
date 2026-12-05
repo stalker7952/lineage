@@ -1,10 +1,13 @@
-"""자동 텔레포트 매크로 창.
+"""자동 텔레포트 매크로 창 (리니지 창마다 하나씩 띄워서 씀).
 
-위: 메시지 창 (매크로가 하는 일이 계속 표시됨)
-아래: [자동 텔레포트 시작] [정지] [혈맹 마크 추가] 버튼
+위: 메시지 창
+아래: 감시할 창 고르기, [시작] [정지] [혈맹 마크 추가]
 
-실행은 6_GUI.bat (관리자 권한으로 자동 실행됨. F7이 게임에 들어가려면 관리자 권한 필요)
+실행은 6_GUI.bat (관리자 권한으로 자동 실행. F7이 게임에 들어가려면 관리자 권한 필요)
+리니지 창이 2개면 6_GUI.bat 을 두 번 실행 → 각각 1번 창, 2번 창을 자동으로 맡고 그 창 바로 아래에 붙는다.
 """
+import ctypes
+import json
 import os
 import queue
 import subprocess
@@ -12,12 +15,19 @@ import sys
 import threading
 import time
 import tkinter as tk
-from tkinter import messagebox, scrolledtext
+from tkinter import messagebox, scrolledtext, ttk
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 os.chdir(HERE)
+sys.path.insert(0, HERE)
+
+try:  # 게임 창 위치와 이 창 위치를 같은 기준(실제 화면 점)으로 맞춤
+    ctypes.windll.shcore.SetProcessDpiAwareness(1)
+except Exception:
+    pass
 
 NO_WINDOW = 0x08000000  # 검은 창 없이 실행 (CREATE_NO_WINDOW)
+W, H = 800, 300  # 이 창 크기 (게임 창 아래에 들어가게 작게)
 
 
 def python_exe():
@@ -30,48 +40,147 @@ def python_exe():
     return exe
 
 
+def claim(hwnd):
+    """이 리니지 창을 내가 맡았다고 표시 (다른 매크로 창이 같은 창을 고르지 않게). 이미 누가 맡았으면 None."""
+    import win32api
+    import win32event
+    import winerror
+    h = win32event.CreateMutex(None, True, f"LineageMacroWin_{hwnd}")
+    if win32api.GetLastError() == winerror.ERROR_ALREADY_EXISTS:
+        win32api.CloseHandle(h)
+        return None
+    return h
+
+
+def taken(hwnd):
+    import win32api
+    import win32event
+    try:
+        h = win32event.OpenMutex(0x00100000, False, f"LineageMacroWin_{hwnd}")  # SYNCHRONIZE
+        win32api.CloseHandle(h)
+        return True
+    except Exception:
+        return False
+
+
 class App:
     def __init__(self, root):
         self.root = root
         self.proc = None       # 자동 텔레포트(escape.py) 실행 중인 것
         self.mark_proc = None  # 마크 추가(save_mark.py) 실행 중인 것
         self.q = queue.Queue()
+        self.cfg = json.load(open("escape_config.json", encoding="utf-8"))
+        self.wins = []         # [(hwnd, x, y)] 왼쪽부터
+        self.hwnd, self.num, self.claim_h = None, 0, None
 
         root.title("리니지 자동 텔레포트")
-        root.geometry("560x430")
-        root.minsize(420, 300)
-        font = ("맑은 고딕", 10)
+        root.geometry(f"{W}x{H}")
+        root.minsize(500, 200)
+        font = ("맑은 고딕", 9)
+        bfont = ("맑은 고딕", 10, "bold")
 
-        # 아래쪽(버튼, 상태 줄)을 먼저 놓아야 창이 작아도 버튼이 안 잘림
-        # 아래: 버튼
-        bar = tk.Frame(root)
-        bar.pack(side="bottom", fill="x", padx=6, pady=(3, 8))
-        bfont = ("맑은 고딕", 11, "bold")
+        # 아래쪽을 먼저 놓아야 창이 작아도 버튼이 안 잘림
+        bar = tk.Frame(root)    # 맨 아래 줄: 버튼
+        bar.pack(side="bottom", fill="x", padx=4, pady=(2, 4))
+        opt = tk.Frame(root)    # 그 위 줄: 창 고르기
+        opt.pack(side="bottom", fill="x", padx=4)
         self.btn_start = tk.Button(bar, text="▶ 자동 텔레포트 시작", font=bfont, bg="#2e7d32", fg="white",
                                    activebackground="#388e3c", command=self.start)
         self.btn_stop = tk.Button(bar, text="■ 정지", font=bfont, bg="#c62828", fg="white",
                                   activebackground="#d32f2f", command=self.stop, state="disabled")
-        self.btn_mark = tk.Button(bar, text="＋ 혈맹 마크 추가", font=bfont, bg="#1565c0", fg="white",
+        self.btn_mark = tk.Button(bar, text="+ 혈맹 마크 추가", font=bfont, bg="#1565c0", fg="white",
                                   activebackground="#1976d2", command=self.add_mark)
         for b in (self.btn_start, self.btn_stop, self.btn_mark):
-            b.pack(side="left", expand=True, fill="x", padx=3, ipady=6)
+            b.pack(side="left", expand=True, fill="x", padx=2)
 
-        # 상태 줄
-        self.status = tk.Label(root, text="● 정지됨", font=("맑은 고딕", 10, "bold"), fg="#888", anchor="w")
-        self.status.pack(side="bottom", fill="x", padx=8)
+        tk.Label(opt, text="감시할 창:", font=font).pack(side="left")
+        self.combo = ttk.Combobox(opt, state="readonly", width=22, font=font)
+        self.combo.bind("<<ComboboxSelected>>", self.on_pick)
+        self.combo.pack(side="left", padx=2)
+        self.btn_find = tk.Button(opt, text="창 찾기", font=font, command=self.refresh)
+        self.btn_find.pack(side="left", padx=2)
+        self.my_doll = tk.BooleanVar(value=False)
+        self.chk = tk.Checkbutton(opt, text="내 인형이 보라색", variable=self.my_doll, font=font)
+        self.chk.pack(side="left", padx=4)
+        self.btn_friend = tk.Button(opt, text="우리 혈맹 마크 등록", font=font, command=lambda: self.add_mark(friend=True))
+        self.btn_friend.pack(side="left", padx=2)
+        self.status = tk.Label(opt, text="● 정지됨", font=("맑은 고딕", 9, "bold"), fg="#888")
+        self.status.pack(side="right", padx=4)
 
-        # 위: 메시지 창
-        self.text = scrolledtext.ScrolledText(root, font=font, state="disabled", wrap="word", height=8,
+        self.text = scrolledtext.ScrolledText(root, font=font, state="disabled", wrap="word", height=5,
                                               bg="#111", fg="#ddd", insertbackground="#ddd")
-        self.text.pack(fill="both", expand=True, padx=6, pady=(6, 3))
+        self.text.pack(fill="both", expand=True, padx=4, pady=(4, 2))
         self.text.tag_config("tp", foreground="#ff6b6b")
         self.text.tag_config("info", foreground="#7fd1ff")
 
         root.protocol("WM_DELETE_WINDOW", self.on_close)
-        self.place_next_to_game()
-        self.write("시작 버튼을 누르면 자동 텔레포트가 켜집니다.", "info")
-        self.write("마크 추가: 게임 화면에 새 혈맹 마크가 보일 때 누르고, 뜬 창에서 마크를 드래그 → Enter", "info")
+        self.refresh(first=True)
         self.root.after(100, self.poll)
+
+    # ---------- 리니지 창 고르기 ----------
+    def refresh(self, first=False):
+        import window
+        if self.proc and self.proc.poll() is None:
+            self.write("감시 중에는 창을 바꿀 수 없습니다. 정지 후 바꾸세요.", "info")
+            return
+        self.wins = window.find_windows(self.cfg["window_title_contains"])
+        if not self.wins:
+            self.combo["values"] = ["리니지 창 없음 - 게임을 켜고 [창 찾기]"]
+            self.combo.current(0)
+            self.write("리니지 창을 못 찾았습니다. 게임을 켠 뒤 [창 찾기]를 누르세요.", "info")
+            return
+        names = []
+        for i, (h, x, y) in enumerate(self.wins):
+            side = "왼쪽" if i == 0 else ("오른쪽" if i == len(self.wins) - 1 else "가운데")
+            mark = " (다른 매크로 사용 중)" if (taken(h) and h != self.hwnd) else ""
+            names.append(f"{i + 1}번 창 ({side}){mark}" if len(self.wins) > 1 else "리니지 창")
+        self.combo["values"] = names
+        # 지금 맡은 창이 있으면 그대로, 없으면 아무도 안 맡은 첫 창
+        pick = next((i for i, w in enumerate(self.wins) if w[0] == self.hwnd), None)
+        if pick is None:
+            pick = next((i for i, w in enumerate(self.wins) if not taken(w[0])), 0)
+        self.combo.current(pick)
+        self.select(pick)
+        if first:
+            self.write("[▶ 시작]을 누르면 자동 텔레포트가 켜집니다.", "info")
+            self.write("마크 추가: 게임에 새 혈맹 마크가 보일 때 누르고, 뜬 창에서 마크를 드래그 → Enter", "info")
+
+    def on_pick(self, _e=None):
+        if self.proc and self.proc.poll() is None:
+            self.write("감시 중에는 창을 바꿀 수 없습니다. 정지 후 바꾸세요.", "info")
+            self.combo.current(self.num - 1)
+            return
+        self.select(self.combo.current())
+
+    def select(self, i):
+        import win32api
+        if i < 0 or i >= len(self.wins):
+            return
+        h = self.wins[i][0]
+        if h == self.hwnd:
+            self.place_under_game()
+            return
+        if taken(h):
+            self.write(f"{i + 1}번 창은 다른 매크로 창이 맡고 있습니다. 다른 창을 고르세요.", "info")
+            return
+        if self.claim_h:
+            win32api.CloseHandle(self.claim_h)
+        self.claim_h = claim(h)
+        self.hwnd, self.num = h, i + 1
+        self.root.title(f"자동 텔레포트 - {self.num}번 창" if len(self.wins) > 1 else "리니지 자동 텔레포트")
+        self.write(f"{self.combo.get()}을(를) 감시합니다.", "info")
+        self.place_under_game()
+
+    def place_under_game(self):
+        """고른 게임 창 바로 아래에, 게임 창과 같은 너비로 붙인다."""
+        try:
+            import win32gui
+            gl, gt, gr, gb = win32gui.GetWindowRect(self.hwnd)
+            sh = self.root.winfo_screenheight()
+            h = max(180, min(H, sh - gb - 50))  # 작업 표시줄 자리는 남김
+            self.root.geometry(f"{gr - gl}x{h}+{gl}+{gb}")
+        except Exception:
+            pass
 
     # ---------- 메시지 ----------
     def write(self, msg, tag=None):
@@ -118,11 +227,19 @@ class App:
     def start(self):
         if self.proc and self.proc.poll() is None:
             return
+        if not self.hwnd:
+            self.write("감시할 리니지 창이 없습니다. 게임을 켠 뒤 [창 찾기]를 누르세요.", "info")
+            return
         self.write("─" * 30, "info")
-        self.proc = self.run(["escape.py"], "escape_end")
-        self.btn_start.configure(state="disabled")
+        args = ["escape.py", "--hwnd", str(self.hwnd), "--tag", f"win{self.num}"]
+        if self.my_doll.get():
+            args.append("--my-purple-doll")
+            self.write("내 인형이 보라색: 내 캐릭터 가까이 있는 보라색 인형 1마리는 무시합니다.", "info")
+        self.proc = self.run(args, "escape_end")
+        for w in (self.btn_start, self.combo, self.btn_find, self.chk):
+            w.configure(state="disabled")
         self.btn_stop.configure(state="normal")
-        self.status.configure(text="● 감시 중 (자동 텔레포트 켜짐)", fg="#2e7d32")
+        self.status.configure(text="● 감시 중", fg="#2e7d32")
 
     def stop(self, quiet=False):
         if self.proc and self.proc.poll() is None:
@@ -136,53 +253,35 @@ class App:
 
     def on_escape_end(self):
         self.btn_start.configure(state="normal")
+        self.combo.configure(state="readonly")
+        self.btn_find.configure(state="normal")
+        self.chk.configure(state="normal")
         self.btn_stop.configure(state="disabled")
         self.status.configure(text="● 정지됨", fg="#888")
 
     # ---------- 마크 추가 ----------
-    def add_mark(self):
+    def add_mark(self, friend=False):
         if self.mark_proc and self.mark_proc.poll() is None:
             return
-        name = time.strftime("mark_%m%d_%H%M%S")
+        if not self.hwnd:
+            return
+        name = time.strftime(("friend_" if friend else "mark_") + "%m%d_%H%M%S")
+        if friend:
+            self.write("우리 혈맹 마크 등록: 내 캐릭터 머리 위 마크를 드래그 → Enter. 이 마크에는 반응하지 않게 됩니다.", "info")
         self.was_running = bool(self.proc and self.proc.poll() is None)
-        self.write(f"마크 추가: 게임 화면을 찍습니다. 뜬 창에서 마크를 딱 맞게 드래그 → Enter (취소: c)", "info")
+        self.write("마크 추가: 게임 화면을 찍습니다. 뜬 창에서 마크를 딱 맞게 드래그 → Enter (취소: c)", "info")
         self.btn_mark.configure(state="disabled")
-        self.mark_proc = self.run(["tools/save_mark.py", name], "mark_end")
+        self.mark_proc = self.run(["tools/save_mark.py", name, "--hwnd", str(self.hwnd)] + (["--friend"] if friend else []),
+                                  "mark_end")
 
     def on_mark_end(self, code):
         self.btn_mark.configure(state="normal")
         self.root.lift()
         if code == 0 and self.was_running:
             # 새 마크를 읽도록 매크로를 다시 시작
-            self.write("새 마크를 적용하려고 자동 텔레포트를 다시 시작합니다.", "info")
+            self.write("새 마크를 적용하려고 다시 시작합니다.", "info")
             self.stop(quiet=True)
             self.root.after(500, self.start)
-
-    # ---------- 창 위치·닫기 ----------
-    def place_next_to_game(self):
-        """게임 창 오른쪽(자리가 없으면 왼쪽, 아래)에 이 창을 둔다. 게임 화면을 가리지 않게."""
-        try:
-            import json
-
-            import win32gui
-
-            import window
-            cfg = json.load(open("escape_config.json", encoding="utf-8"))
-            hwnd = window.find_window(cfg["window_title_contains"])
-            if not hwnd:
-                return
-            gl, gt, gr, gb = win32gui.GetWindowRect(hwnd)
-            sw, sh = self.root.winfo_screenwidth(), self.root.winfo_screenheight()
-            w, h = 560, 430
-            if gr + w + 10 <= sw:
-                x, y = gr + 10, gt
-            elif gl - w - 10 >= 0:
-                x, y = gl - w - 10, gt
-            else:
-                x, y = gl, min(gb + 10, sh - h - 40)
-            self.root.geometry(f"{w}x{h}+{x}+{y}")
-        except Exception:
-            pass
 
     def on_close(self):
         if self.proc and self.proc.poll() is None:

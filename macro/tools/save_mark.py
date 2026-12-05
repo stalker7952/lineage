@@ -20,11 +20,17 @@ import imgio
 
 import window
 
-args = [a for a in sys.argv[1:] if a != "--ignore"]
+hwnd_arg = None
+if "--hwnd" in sys.argv:  # 버튼 창에서 고른 창
+    k = sys.argv.index("--hwnd")
+    hwnd_arg = int(sys.argv[k + 1])
+    del sys.argv[k:k + 2]
+args = [a for a in sys.argv[1:] if a not in ("--ignore", "--friend")]
+friend = "--friend" in sys.argv  # 우리 혈맹 마크 (반응 안 함)
 name = args[0] if args else "mark"
 ignore = "--ignore" in sys.argv
 cfg = json.load(open("escape_config.json", encoding="utf-8"))
-hwnd = window.find_window(cfg["window_title_contains"])
+hwnd = hwnd_arg or window.find_window(cfg["window_title_contains"])
 if not hwnd:
     print("창을 못 찾았습니다.")
     sys.exit(1)
@@ -50,6 +56,9 @@ if w == 0 or h == 0:
     sys.exit(0)
 crop = img[y // Z:(y + h) // Z, x // Z:(x + w) // Z]
 folder = cfg["any_mark"]["ignore_folder"] if ignore else cfg["clan_mark"]["folder"]
+if friend:
+    folder = cfg["clan_mark"].get("friend_folder", "templates/friends")
+os.makedirs(folder, exist_ok=True)
 out = os.path.join(folder, f"{name}.png")
 imgio.imwrite(out, crop)
 print(f"저장: {out}  크기: {crop.shape[1]}x{crop.shape[0]}")

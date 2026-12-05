@@ -59,6 +59,12 @@ def main():
     log(f"등록된 혈맹 마크 {len(marks)}개")
     am = cfg["any_mark"]
     ignores = detect.load_clan_marks(am["ignore_folder"]) if am["enabled"] else []
+    # 우리 혈맹 마크 (내 다른 캐릭터 등): 이 마크에는 반응하지 않음
+    friends = detect.load_clan_marks(cm.get("friend_folder", "templates/friends"))
+    if friends:
+        marks = detect.drop_friends(marks, friends)
+        ignores = ignores + friends
+        log(f"우리 혈맹 마크 {len(friends)}개는 반응 안 함")
     if am["enabled"]:
         log(f"모든 마크 감지 켬 (무시할 그림 {len(ignores)}개)")
     os.makedirs(LOG, exist_ok=True)
@@ -149,6 +155,8 @@ def main():
                 reason = f"가까이 마크 크기 그림 (위치 {hit[0]},{hit[1]}, 거리 {hit[2]:.0f}px)"
 
         pd = cfg.get("purple_doll", {})
+        if "--my-purple-doll" in sys.argv:
+            pd = dict(pd, my_doll_purple=True)
         if not reason and pd.get("enabled"):
             phit = detect.find_purple_doll(screen, pd, cm_now)
             pstreak = pstreak + 1 if phit else 0

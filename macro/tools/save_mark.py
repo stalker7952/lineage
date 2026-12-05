@@ -31,7 +31,7 @@ cv2.imwrite(f"screen_{name}.png", img)
 
 Z = 2
 big = cv2.resize(img, None, fx=Z, fy=Z, interpolation=cv2.INTER_NEAREST)
-x, y, w, h = cv2.selectROI("마크를 드래그하고 Enter", big, showCrosshair=False)
+x, y, w, h = cv2.selectROI("Drag box, then Enter", big, showCrosshair=False)
 cv2.destroyAllWindows()
 if w == 0 or h == 0:
     print("취소했습니다.")

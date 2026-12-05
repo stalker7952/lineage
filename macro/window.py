@@ -26,6 +26,47 @@ def find_window(title_part):
     return found[0] if found else None
 
 
+def find_windows(title_part):
+    """제목에 title_part가 들어간 창 전부를 왼쪽에 있는 것부터 [(hwnd, 왼쪽 x, 위 y), ...]로."""
+    found = []
+
+    def cb(hwnd, _):
+        if win32gui.IsWindowVisible(hwnd) and title_part.lower() in win32gui.GetWindowText(hwnd).lower():
+            l, t, _r, _b = win32gui.GetWindowRect(hwnd)
+            found.append((hwnd, l, t))
+
+    win32gui.EnumWindows(cb, None)
+    return sorted(found, key=lambda f: (f[1], f[2]))
+
+
+_key_lock = None
+
+
+def key_lock():
+    """매크로 2개가 동시에 키를 누르면 엉뚱한 창에 들어갈 수 있어서, 한 번에 하나만 누르게 하는 자물쇠."""
+    global _key_lock
+    if _key_lock is None:
+        import win32event
+        _key_lock = win32event.CreateMutex(None, False, "LineageMacroKeyLock")
+    return _key_lock
+
+
+def press_in(hwnd, key, press_fn):
+    """hwnd 창을 맨 앞으로 가져온 뒤 key를 누른다. 다른 매크로와 겹치지 않게 자물쇠를 잡고 한다."""
+    import win32event
+    lock = key_lock()
+    win32event.WaitForSingleObject(lock, 3000)
+    try:
+        for _ in range(3):
+            if win32gui.GetForegroundWindow() == hwnd:
+                break
+            bring_to_front(hwnd)
+        press_fn(key)
+        time.sleep(0.05)
+    finally:
+        win32event.ReleaseMutex(lock)
+
+
 def list_windows():
     titles = []
 

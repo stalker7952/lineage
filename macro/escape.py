@@ -18,6 +18,9 @@ import detect
 import window
 
 
+LOG = "logs"  # 창 2개를 따로 감시할 때는 logs/창이름 으로 나눔
+
+
 def log(msg):
     print(time.strftime("[%H:%M:%S]"), msg, flush=True)
 
@@ -26,13 +29,22 @@ def main():
     with open("escape_config.json", encoding="utf-8") as f:
         cfg = json.load(f)
 
-    hwnd = window.find_window(cfg["window_title_contains"])
+    hwnd = None
+    if "--hwnd" in sys.argv:  # 버튼 창에서 고른 창
+        hwnd = int(sys.argv[sys.argv.index("--hwnd") + 1])
+        if not win32gui.IsWindow(hwnd):
+            hwnd = None
+    else:
+        hwnd = window.find_window(cfg["window_title_contains"])
     if not hwnd:
         log("게임 창을 못 찾았습니다. 지금 열린 창 목록:")
         for t in window.list_windows():
             print("   ", t)
         sys.exit(1)
 
+    global LOG
+    if "--tag" in sys.argv:
+        LOG = os.path.join(LOG, sys.argv[sys.argv.index("--tag") + 1])
     window.move_console_away(hwnd)
 
     if "--test" in sys.argv:
@@ -49,12 +61,12 @@ def main():
     ignores = detect.load_clan_marks(am["ignore_folder"]) if am["enabled"] else []
     if am["enabled"]:
         log(f"모든 마크 감지 켬 (무시할 그림 {len(ignores)}개)")
-    os.makedirs("logs", exist_ok=True)
+    os.makedirs(LOG, exist_ok=True)
     streak = 0
     cstreak, last_cand = 0, 0.0
     pstreak = 0
     rs = cfg.get("recent_screens", {})
-    os.makedirs(os.path.join("logs", "recent"), exist_ok=True)
+    os.makedirs(os.path.join(LOG, "recent"), exist_ok=True)
     last_save, save_idx = 0.0, 0
     bf = cfg.get("buff", {"enabled": False})
     buff_icon = None
@@ -91,7 +103,7 @@ def main():
         if rs.get("enabled") and time.time() - last_save >= rs["every_sec"]:
             import imgio
             save_idx = save_idx % rs["keep"] + 1
-            imgio.imwrite(os.path.join("logs", "recent", f"recent_{save_idx:02d}.jpg"), screen)
+            imgio.imwrite(os.path.join(LOG, "recent", f"recent_{save_idx:02d}.jpg"), screen)
             last_save = time.time()
 
         if cfg["hp"]["enabled"]:
@@ -128,10 +140,10 @@ def main():
                     last_cand = time.time()
                     cx_, cy_ = int(chit[0]), int(chit[1])
                     log(f"[시험] 마크 후보 (위치 {cx_},{cy_}, 거리 {chit[2]:.0f}px) - F7 안 누름, 사진 저장")
-                    os.makedirs(os.path.join("logs", "candidates"), exist_ok=True)
+                    os.makedirs(os.path.join(LOG, "candidates"), exist_ok=True)
                     crop = screen[max(cy_ - 40, 0):cy_ + 40, max(cx_ - 50, 0):cx_ + 50]
-                    imgio.imwrite(os.path.join("logs", "candidates", time.strftime(f"c_%m%d_%H%M%S_{cx_}_{cy_}.png")), crop)
-                    imgio.imwrite(os.path.join("logs", "candidates", time.strftime(f"c_%m%d_%H%M%S_full.jpg")), screen)
+                    imgio.imwrite(os.path.join(LOG, "candidates", time.strftime(f"c_%m%d_%H%M%S_{cx_}_{cy_}.png")), crop)
+                    imgio.imwrite(os.path.join(LOG, "candidates", time.strftime(f"c_%m%d_%H%M%S_full.jpg")), screen)
             streak = streak + 1 if hit else 0
             if hit and streak >= am["need_frames_in_a_row"]:
                 reason = f"가까이 마크 크기 그림 (위치 {hit[0]},{hit[1]}, 거리 {hit[2]:.0f}px)"
@@ -168,9 +180,7 @@ def main():
 
         if reason and ready:
             log(f"{reason} → {cfg['teleport_key'].upper()} 텔레포트")
-            if win32gui.GetForegroundWindow() != hwnd:
-                window.bring_to_front(hwnd)
-            actions.press(cfg["teleport_key"])
+            window.press_in(hwnd, cfg["teleport_key"], actions.press)
             last_tp = time.time()
             streak = 0
             landed = False
@@ -179,7 +189,7 @@ def main():
                 burst.add(screen, "_F7")
             if am.get("save_screenshot_on_teleport"):
                 import imgio
-                imgio.imwrite(os.path.join("logs", time.strftime("tp_%m%d_%H%M%S.jpg")), screen)
+                imgio.imwrite(os.path.join(LOG, time.strftime("tp_%m%d_%H%M%S.jpg")), screen)
 
         # 버프 확인 (위험할 때는 건너뜀 → 텔레포트가 항상 먼저)
         if (buff_icon is not None and not reason
@@ -192,9 +202,7 @@ def main():
             buff_miss = buff_miss + 1 if sc < bf["threshold"] else 0
             if buff_miss >= bf["missing_times_in_a_row"] and time.time() - last_buff_press > bf["cooldown_sec"]:
                 log(f"버프 아이콘 없음 (일치도 {sc:.2f}) → {bf['key'].upper()}")
-                if win32gui.GetForegroundWindow() != hwnd:
-                    window.bring_to_front(hwnd)
-                actions.press(bf["key"])
+                window.press_in(hwnd, bf["key"], actions.press)
                 last_buff_press, buff_miss = time.time(), 0
 
         time.sleep(cfg["check_interval_sec"])
@@ -215,7 +223,7 @@ class BurstSaver:
     def start(self):
         import glob
         import shutil
-        base = os.path.join("logs", "tp_burst")
+        base = os.path.join(LOG, "tp_burst")
         self.folder = os.path.join(base, time.strftime("%m%d_%H%M%S"))
         os.makedirs(self.folder, exist_ok=True)
         self.t0 = time.time()

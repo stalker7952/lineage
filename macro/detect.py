@@ -230,6 +230,9 @@ def find_purple_doll(screen, cfg_pd, cfg_pos):
         dist = ((cx - mx) ** 2 + (cy - my) ** 2) ** 0.5
         if not (cfg_pos["ignore_radius"] < dist <= cfg_pos["danger_radius"]) or in_ignore_box(cx, cy, cfg_pos):
             continue
+        sb = cfg_pd.get("self_box")  # 내 캐릭터 몸 (나중에 내가 보라색 변신을 해도 반응하지 않게)
+        if sb and sb[0] <= x0 + x and x0 + x + w <= sb[2] and sb[1] <= y0 + y and y0 + y + hh <= sb[3]:
+            continue
         if best is None or dist < best[2]:
             best = (cx, cy, dist)
     return best

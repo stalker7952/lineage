@@ -73,9 +73,12 @@ def find_any_mark(screen, cfg_any, cfg_pos, ignores):
     x0, y0, x1, y1 = cfg_pos["region"]
     mx, my = cfg_pos["my_position"]
     area = screen[y0:y1, x0:x1]
+    if not cfg_any.get("color_blob_detect", True):
+        n = 0  # 색 덩어리 방식 끔 (주황 몬스터를 마크로 착각함)
     hsv = cv2.cvtColor(area, cv2.COLOR_BGR2HSV)
     mask = ((hsv[:, :, 1] > cfg_any["min_saturation"]) & (hsv[:, :, 2] > cfg_any["min_brightness"])).astype(np.uint8)
-    n, _, stats, _ = cv2.connectedComponentsWithStats(mask, 8)
+    if cfg_any.get("color_blob_detect", True):
+        n, _, stats, _ = cv2.connectedComponentsWithStats(mask, 8)
     lo, hi = cfg_any["min_size"], cfg_any["max_size"]
     best = None
     for i in range(1, n):

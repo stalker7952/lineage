@@ -57,6 +57,7 @@
     "ignore_threshold": 0.75,
     "save_screenshot_on_teleport": true,
     "rect_detect": true,
-    "rect_min_edge": 150
+    "rect_min_edge": 150,
+    "color_blob_detect": false
   }
 }

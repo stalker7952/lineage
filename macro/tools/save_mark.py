@@ -37,7 +37,13 @@ imgio.imwrite(f"screen_{name}.png", img)
 
 Z = 2
 big = cv2.resize(img, None, fx=Z, fy=Z, interpolation=cv2.INTER_NEAREST)
-x, y, w, h = cv2.selectROI("Drag box, then Enter", big, showCrosshair=False)
+WIN = "Drag box, then Enter"
+cv2.namedWindow(WIN, cv2.WINDOW_AUTOSIZE)
+try:
+    cv2.setWindowProperty(WIN, cv2.WND_PROP_TOPMOST, 1)  # 게임 창 뒤에 숨지 않게 맨 앞으로
+except Exception:
+    pass
+x, y, w, h = cv2.selectROI(WIN, big, showCrosshair=False)
 cv2.destroyAllWindows()
 if w == 0 or h == 0:
     print("취소했습니다.")

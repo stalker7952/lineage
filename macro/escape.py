@@ -38,6 +38,9 @@ def main():
         actions.press(cfg["teleport_key"])
         return
 
+    cm = cfg["clan_mark"]
+    marks = detect.load_clan_marks(cm["folder"]) if cm["enabled"] else []
+    log(f"등록된 혈맹 마크 {len(marks)}개")
     log("감시 시작. 멈추려면 Ctrl+C")
     last_tp = 0.0
     while True:
@@ -51,6 +54,11 @@ def main():
             hp = detect.hp_percent(screen, cfg["hp"])
             if 0 < hp < cfg["hp"]["teleport_below_percent"]:
                 reason = f"HP {hp:.0f}%"
+
+        if not reason and marks:
+            hit = detect.find_clan_mark(screen, marks, cm)
+            if hit:
+                reason = f"혈맹 마크 감지 ({hit[0]}, 일치도 {hit[1]:.2f})"
 
         op = cfg["other_player"]
         if not reason and op["enabled"] and op["name_colors_bgr"]:

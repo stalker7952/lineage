@@ -47,10 +47,11 @@ python main.py          # 실제 실행
 ## 지금 서버용: 위험하면 F7 텔레포트 (`macro/escape.py`)
 지금 서버에서는 리스타트·버프 없이 이것만 씁니다. 0.3초마다 화면을 보고, 아래 중 하나라도 맞으면 F7을 누릅니다(누른 뒤 4초는 다시 안 누름).
 - HP가 70% 아래로 떨어짐 (`escape_config.json`의 `hp`)
-- 화면에 다른 유저 이름 색이 보임 (`other_player`, 다른 유저가 보이는 캡처를 받은 뒤 켬)
+- 화면에 등록해 둔 혈맹 마크가 보임 (`clan_mark`, 마크 사진은 `templates/clans/`에 저장. 이름은 마우스를 올려야만 보여서 이름 색 감지는 끔)
 
 ```
 python escape.py --test     # 3초 뒤 F7 한 번 눌러 보기
 python tools/hp_check.py    # HP 바 위치가 맞는지 확인
+python tools/save_mark.py 혈맹이름   # 다른 유저 혈맹 마크 등록
 python escape.py            # 실제 실행
 ```

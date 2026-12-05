@@ -103,7 +103,7 @@
     "enabled": true,
     "icon": "templates/buffs/coma.png",
     "key": "f6",
-    "check_every_sec": 60,
+    "check_every_sec": 300,
     "missing_times_in_a_row": 3,
     "cooldown_sec": 300,
     "threshold": 0.78,

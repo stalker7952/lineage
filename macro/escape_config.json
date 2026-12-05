@@ -4,7 +4,7 @@
   "teleport_key": "f7",
   "cooldown_sec": 4,
   "hp": {
-    "enabled": true,
+    "enabled": false,
     "teleport_below_percent": 70,
     "bar_y": 478,
     "bar_x_start": 150,

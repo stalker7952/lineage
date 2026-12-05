@@ -126,7 +126,10 @@ def main():
                 imgio.imwrite(os.path.join("logs", time.strftime("tp_%m%d_%H%M%S.png")), screen)
 
         # 버프 확인 (위험할 때는 건너뜀 → 텔레포트가 항상 먼저)
-        if buff_icon is not None and not reason and time.time() - last_buff_check >= bf["check_every_sec"]:
+        if (buff_icon is not None and not reason
+                and time.time() - last_buff_check >= bf["check_every_sec"]
+                and time.time() - last_tp > bf.get("skip_after_teleport_sec", 10)  # 텔레포트 직후 로딩 화면은 건너뜀
+                and detect.buff_bar_visible(screen, bf)):
             last_buff_check = time.time()
             sc = detect.buff_score(screen, buff_icon, bf)
             buff_miss = buff_miss + 1 if sc < bf["threshold"] else 0

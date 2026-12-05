@@ -213,3 +213,10 @@ def buff_score(screen, icon, cfg_buff):
 
     x0, y0, x1, y1 = cfg_buff["bar_region"]
     return float(cv2.matchTemplate(screen[y0:y1, x0:x1], icon, cv2.TM_CCOEFF_NORMED).max())
+
+
+def buff_bar_visible(screen, cfg_buff):
+    """버프 줄이 제대로 보이는지 (텔레포트·로딩 중 검은 화면이면 False). 이때는 버프 판단을 하지 않는다."""
+    x0, y0, x1, y1 = cfg_buff["bar_region"]
+    bar = screen[y0:y1, x0:x1]
+    return float(bar.mean()) > 35 and float(bar.std()) > 20

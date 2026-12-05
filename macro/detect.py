@@ -111,18 +111,56 @@ def find_clan_mark(screen, marks, cfg):
     results = list(_pool().map(gray_match, marks))
     for (name, tpl), res in zip(marks, results):
         th, tw = tpl.shape[:2]
-        ys, xs = np.nonzero(res >= pre)
-        for x, y in zip(xs, ys):
-            cx, cy = x0 + x + tw // 2, y0 + y + th // 2
-            dist = ((cx - mx) ** 2 + (cy - my) ** 2) ** 0.5
-            if not (cfg["ignore_radius"] < dist <= cfg["danger_radius"]) or in_ignore_box(cx, cy, cfg):
-                continue
-            if best is not None and dist >= best[1]:
-                continue
-            score = float(match(area[y:y + th, x:x + tw], tpl).max())  # 색까지 비교
-            if score >= cfg["threshold"]:
-                best = (name, dist, score)
+        # 주변(7x5)에서 가장 높은 자리만 후보로
+        peak = res >= cv2.dilate(res, np.ones((5, 7), np.uint8))
+        ys, xs = np.nonzero((res >= pre) & peak)
+        if len(xs) == 0:
+            continue
+        cx = x0 + xs + tw // 2
+        cy = y0 + ys + th // 2
+        dist = np.sqrt((cx - mx) ** 2 + (cy - my) ** 2)
+        keep = (dist > cfg["ignore_radius"]) & (dist <= cfg["danger_radius"])
+        for bx0, by0, bx1, by1 in cfg.get("ignore_boxes", []):
+            keep &= ~((cx >= bx0) & (cx <= bx1) & (cy >= by0) & (cy <= by1))
+        if best is not None:
+            keep &= dist < best[1]
+        if not keep.any():
+            continue
+        xs, ys, dist = xs[keep], ys[keep], dist[keep]
+        scores = color_scores(area, tpl, xs, ys)  # 후보 자리 전부를 한 번에 색까지 비교
+        ok = scores >= cfg["threshold"]
+        if ok.any():
+            i = int(np.argmin(np.where(ok, dist, np.inf)))
+            best = (name, float(dist[i]), float(scores[i]))
     return best
+
+
+_tpl_cache = {}
+
+
+def color_scores(area, tpl, xs, ys):
+    """여러 후보 자리의 색 일치도를 한꺼번에 계산 (cv2 TM_CCOEFF_NORMED + 마스크와 같은 값)."""
+    th, tw = tpl.shape[:2]
+    key = id(tpl)
+    if key not in _tpl_cache:
+        m = (tpl[:, :, 3] > 0) if tpl.shape[2] == 4 else np.ones((th, tw), bool)
+        m = m.astype(np.float32)[:, :, None]
+        t = tpl[:, :, :3].astype(np.float32)
+        n = m.sum()
+        tc = (t - (t * m).sum(axis=(0, 1)) / n) * m
+        _tpl_cache[key] = (m, n, tc, float(np.sqrt((tc ** 2).sum())))
+    m, n, tc, tnorm = _tpl_cache[key]
+    oy = np.arange(th)[None, :, None]
+    ox = np.arange(tw)[None, None, :]
+    p = area[ys[:, None, None] + oy, xs[:, None, None] + ox].astype(np.float32)  # (N, th, tw, 3)
+    pm = (p * m).sum(axis=(1, 2)) / n
+    pc = (p - pm[:, None, None, :]) * m
+    num = (pc * tc).sum(axis=(1, 2, 3))
+    den = np.sqrt((pc ** 2).sum(axis=(1, 2, 3))) * tnorm
+    with np.errstate(divide="ignore", invalid="ignore"):
+        r = np.where(den > 1e-6, num / den, 0.0)
+    return r
+
 
 def find_any_mark(screen, cfg_any, cfg_pos, ignores):
     """모양과 상관없이 '마크 크기의 작고 색이 진한 그림'을 찾는다.

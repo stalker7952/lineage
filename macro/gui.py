@@ -98,17 +98,17 @@ class App:
             b.pack(side="left", expand=True, fill="x", padx=2)
 
         tk.Label(opt, text="감시할 창:", font=font).pack(side="left")
-        self.combo = ttk.Combobox(opt, state="readonly", width=22, font=font)
+        self.combo = ttk.Combobox(opt, state="readonly", width=12, font=font)
         self.combo.bind("<<ComboboxSelected>>", self.on_pick)
         self.combo.pack(side="left", padx=2)
         self.btn_find = tk.Button(opt, text="창 찾기", font=font, command=self.refresh)
         self.btn_find.pack(side="left", padx=2)
         self.my_doll = tk.BooleanVar(value=False)
-        self.chk = tk.Checkbutton(opt, text="내 인형이 보라색", variable=self.my_doll, font=font)
+        self.chk = tk.Checkbutton(opt, text="내 인형 보라색", variable=self.my_doll, font=font)
         self.chk.pack(side="left", padx=4)
-        self.btn_friend = tk.Button(opt, text="우리 혈맹 마크 등록", font=font, command=lambda: self.add_mark(friend=True))
+        self.btn_friend = tk.Button(opt, text="우리 혈맹 마크", font=font, command=lambda: self.add_mark(friend=True))
         self.btn_friend.pack(side="left", padx=2)
-        tk.Button(opt, text="사용설명서", font=font, command=self.open_manual).pack(side="left", padx=2)
+        tk.Button(opt, text="설명서", font=font, command=self.open_manual).pack(side="left", padx=2)
         self.status = tk.Label(opt, text="● 정지됨", font=("맑은 고딕", 9, "bold"), fg="#888")
         self.status.pack(side="right", padx=4)
 
@@ -137,8 +137,8 @@ class App:
         names = []
         for i, (h, x, y) in enumerate(self.wins):
             side = "왼쪽" if i == 0 else ("오른쪽" if i == len(self.wins) - 1 else "가운데")
-            mark = " (다른 매크로 사용 중)" if (taken(h) and h != self.hwnd) else ""
-            names.append(f"{i + 1}번 창 ({side}){mark}" if len(self.wins) > 1 else "리니지 창")
+            mark = " (사용 중)" if (taken(h) and h != self.hwnd) else ""
+            names.append(f"{i + 1}번 ({side}){mark}" if len(self.wins) > 1 else "리니지 창")
         self.combo["values"] = names
         # 지금 맡은 창이 있으면 그대로, 없으면 아무도 안 맡은 첫 창
         pick = next((i for i, w in enumerate(self.wins) if w[0] == self.hwnd), None)
@@ -183,7 +183,8 @@ class App:
             gl, gt, gr, gb = win32gui.GetWindowRect(self.hwnd)
             sh = self.root.winfo_screenheight()
             h = max(150, min(H, sh - gb - 90))  # 제목줄·작업 표시줄 자리는 남김
-            self.root.geometry(f"{gr - gl}x{h}+{gl}+{gb}")
+            w = int((gr - gl) * 0.85)
+            self.root.geometry(f"{w}x{h}+{gl}+{gb}")
         except Exception:
             pass
 
@@ -223,7 +224,11 @@ class App:
 
         def reader():
             for raw in p.stdout:
-                self.q.put(("line", raw.decode("utf-8", "replace")))
+                try:
+                    line = raw.decode("utf-8")
+                except UnicodeDecodeError:
+                    line = raw.decode("cp949", "replace")  # 혹시 윈도우 기본 한글 형식으로 오면
+                self.q.put(("line", line))
             p.wait()
             self.q.put((end_kind, p.returncode))
 
@@ -313,6 +318,11 @@ def run_script():
     k = sys.argv.index("--run")
     path = os.path.join(HERE, sys.argv[k + 1])
     sys.argv = [path] + sys.argv[k + 2:]
+    for s in (sys.stdout, sys.stderr):  # exe에서도 한글이 안 깨지게 utf-8로 내보냄
+        try:
+            s.reconfigure(encoding="utf-8", line_buffering=True)
+        except Exception:
+            pass
     if sys.stdout is None:  # 창 모드 exe는 출력이 없을 수 있어서 버튼 창으로 가는 통로에 직접 연결
         try:
             import msvcrt

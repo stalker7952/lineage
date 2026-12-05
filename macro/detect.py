@@ -175,21 +175,21 @@ def find_any_mark(screen, cfg_any, cfg_pos, ignores):
     if cfg_any.get("color_blob_detect", True):  # 색 덩어리 방식 (기본 꺼짐: 주황 몬스터를 마크로 착각함)
         hsv = cv2.cvtColor(area, cv2.COLOR_BGR2HSV)
         mask = ((hsv[:, :, 1] > cfg_any["min_saturation"]) & (hsv[:, :, 2] > cfg_any["min_brightness"])).astype(np.uint8)
+        mask = cv2.dilate(mask, np.ones((3, 3), np.uint8))  # 마크 안의 조각들을 한 덩어리로
         n, _, stats, _ = cv2.connectedComponentsWithStats(mask, 8)
-    lo, hi = cfg_any["min_size"], cfg_any["max_size"]
     best = None
-    for i in range(1, n):
-        x, y, w, h, a = stats[i]
-        if not (lo <= w <= hi and lo <= h <= hi) or a < cfg_any["min_fill"] * w * h:
-            continue
-        cx, cy = x0 + x + w // 2, y0 + y + h // 2
-        dist = ((cx - mx) ** 2 + (cy - my) ** 2) ** 0.5
-        if not (cfg_pos["ignore_radius"] < dist <= cfg_pos["danger_radius"]) or in_ignore_box(cx, cy, cfg_pos):
-            continue
-        if _is_ignored(screen, x0 + x, y0 + y, w, h, ignores, cfg_any["ignore_threshold"]):
-            continue
-        if best is None or dist < best[2]:
-            best = (cx, cy, dist)
+    if n:
+        stable = _stable_candidates(screen, area, stats, n, x0, y0, cfg_any)
+        for x, y, w, h in stable:
+            cx, cy = x + w // 2, y + h // 2
+            dist = ((cx - mx) ** 2 + (cy - my) ** 2) ** 0.5
+            if not (cfg_pos["ignore_radius"] < dist <= cfg_pos["danger_radius"]) or in_ignore_box(cx, cy, cfg_pos):
+                continue
+            if _is_ignored(screen, x, y, w, h, ignores, cfg_any["ignore_threshold"]):
+                continue
+            if best is None or dist < best[2]:
+                best = (cx, cy, dist)
+    _prev["screen"] = screen
     if cfg_any.get("rect_detect"):
         for x, y in _rect_candidates(area, cfg_any["rect_min_edge"]):
             cx, cy = x0 + x + 8, y0 + y + 6
@@ -201,6 +201,46 @@ def find_any_mark(screen, cfg_any, cfg_pos, ignores):
             if best is None or dist < best[2]:
                 best = (cx, cy, dist)
     return best
+
+
+_prev = {"screen": None}
+
+
+def _stable_candidates(screen, area, stats, n, x0, y0, cfg_any):
+    """색 덩어리 중 마크 크기이고, 바로 앞 화면에서도 모양이 그대로인 것만 (x, y, w, h)로 돌려준다.
+    혈맹 마크는 화면에 덧그린 그림이라 모양이 안 바뀌고, 불꽃·몬스터는 매 순간 바뀐다."""
+    import cv2
+
+    prev = _prev["screen"]
+    if prev is None or prev.shape != screen.shape:
+        return []
+    out = []
+    hsv = None
+    for i in range(1, n):
+        x, y, w, h, a = stats[i]
+        if not (cfg_any["min_w"] <= w <= cfg_any["max_w"] and cfg_any["min_h"] <= h <= cfg_any["max_h"]):
+            continue
+        if a < cfg_any["min_fill"] * w * h:
+            continue
+        gx, gy = x0 + x, y0 + y
+        patch = screen[gy:gy + h, gx:gx + w]
+        if hsv is None:
+            hsv = cv2.cvtColor(area, cv2.COLOR_BGR2HSV)
+        hp = hsv[y:y + h, x:x + w]
+        m = ((hp[:, :, 1] > cfg_any["min_saturation"]) & (hp[:, :, 2] > cfg_any["min_brightness"])).astype(np.uint8)
+        if m.sum() < 10:
+            continue
+        r = cfg_any.get("stable_search", 10)
+        sx0, sy0 = max(gx - r, 0), max(gy - r, 0)
+        win = prev[sy0:gy + h + r, sx0:gx + w + r]
+        if win.shape[0] < h or win.shape[1] < w:
+            continue
+        mm = np.repeat(m[:, :, None], 3, axis=2)
+        res = cv2.matchTemplate(win, np.ascontiguousarray(patch), cv2.TM_SQDIFF, mask=mm)
+        diff = (float(res.min()) / (m.sum() * 3)) ** 0.5  # 마크 부분 점 하나당 색 차이
+        if diff <= cfg_any.get("stable_diff", 12):
+            out.append((gx, gy, w, h))
+    return out
 
 
 def _rect_candidates(area, min_edge, W=16, H=12):

@@ -58,23 +58,39 @@
         392,
         470,
         420
+      ],
+      [
+        270,
+        405,
+        560,
+        430
+      ],
+      [
+        0,
+        452,
+        800,
+        470
       ]
     ]
   },
   "any_mark": {
     "enabled": true,
-    "min_size": 8,
-    "max_size": 16,
-    "min_saturation": 120,
-    "min_brightness": 120,
+    "min_saturation": 140,
+    "min_brightness": 140,
     "min_fill": 0.35,
-    "need_frames_in_a_row": 2,
+    "need_frames_in_a_row": 3,
     "ignore_folder": "templates/ignore",
     "ignore_threshold": 0.75,
     "save_screenshot_on_teleport": true,
     "rect_detect": true,
     "rect_min_edge": 150,
-    "color_blob_detect": false
+    "color_blob_detect": true,
+    "min_w": 11,
+    "max_w": 18,
+    "min_h": 8,
+    "max_h": 14,
+    "stable_search": 10,
+    "stable_diff": 12
   },
   "recent_screens": {
     "enabled": true,

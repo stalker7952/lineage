@@ -82,6 +82,19 @@ def main():
         log(f"버프 확인 켬: 아이콘이 없으면 {bf['key'].upper()}")
     last_buff_check, last_buff_press, buff_miss = 0.0, 0.0, 0
 
+    # 죽으면 자동 복귀 (--auto-return 1f / 4f)
+    rv, rv_pending, rv_last = None, False, 0.0
+    if "--auto-return" in sys.argv:
+        import revive
+        tgt = sys.argv[sys.argv.index("--auto-return") + 1]
+        rv = revive.Revive(cfg.get("auto_return", {}), tgt, hwnd, log)
+        log(f"죽으면 자동 복귀 켬: 리스타트 → NPC → {revive.NAMES[tgt]} → Alt+G")
+
+    def rv_save(tag):
+        import imgio
+        os.makedirs(os.path.join(LOG, "revive"), exist_ok=True)
+        imgio.imwrite(os.path.join(LOG, "revive", time.strftime(f"%m%d_%H%M%S_{tag}.jpg")), window.capture(hwnd))
+
     window.bring_to_front(hwnd)  # 시작할 때 게임 창을 맨 앞으로
     log("감시 시작. 멈추려면 Ctrl+C")
     last_tp = 0.0
@@ -104,6 +117,22 @@ def main():
         screen = window.capture(hwnd)
         t_cap += time.time() - _t0
         reason = None
+
+        # 죽었으면 (리스타트 버튼) 또는 복귀가 덜 끝났으면 → 복귀부터
+        if rv:
+            dpos = rv.dead(screen)
+            if dpos or (rv_pending and time.time() - rv_last > 5):
+                rv_last = time.time()
+                rv_pending = True
+                if rv.run(dpos, rv_save):
+                    rv_pending = False
+                    log("복귀 완료 → 다시 감시")
+                last_tp, landed, prev_small = 0.0, True, None
+                streak = pstreak = 0
+                continue
+            if rv_pending:  # 마을에서 다시 시도 기다리는 중: 텔레포트는 안 함
+                time.sleep(0.2)
+                continue
 
         # 최근 화면을 계속 저장 (죽었을 때 무슨 일이 있었는지 확인용). 오래된 것은 덮어씀
         if rs.get("enabled") and time.time() - last_save >= rs["every_sec"]:

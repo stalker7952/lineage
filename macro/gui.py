@@ -31,7 +31,7 @@ except Exception:
     pass
 
 NO_WINDOW = 0x08000000  # 검은 창 없이 실행 (CREATE_NO_WINDOW)
-W, H = 800, 220  # 이 창 크기 (게임 창 아래에 들어가게 작게)
+W, H = 800, 245  # 이 창 크기 (게임 창 아래에 들어가게 작게)
 
 
 def python_exe():
@@ -88,6 +88,8 @@ class App:
         bar.pack(side="bottom", fill="x", padx=4, pady=(2, 4))
         opt = tk.Frame(root)    # 그 위 줄: 창 고르기
         opt.pack(side="bottom", fill="x", padx=4)
+        opt2 = tk.Frame(root)   # 그 위 줄: 죽으면 자동 복귀
+        opt2.pack(side="bottom", fill="x", padx=4)
         self.btn_start = tk.Button(bar, text="▶ 자동 텔레포트 시작", font=bfont, bg="#2e7d32", fg="white",
                                    activebackground="#388e3c", command=self.start)
         self.btn_stop = tk.Button(bar, text="■ 정지", font=bfont, bg="#c62828", fg="white",
@@ -109,6 +111,12 @@ class App:
         self.btn_friend = tk.Button(opt, text="우리 혈맹 마크", font=font, command=lambda: self.add_mark(friend=True))
         self.btn_friend.pack(side="left", padx=2)
         tk.Button(opt, text="설명서", font=font, command=self.open_manual).pack(side="left", padx=2)
+        tk.Label(opt2, text="죽으면 자동 복귀:", font=font).pack(side="left")
+        self.ret = ttk.Combobox(opt2, state="readonly", width=10, font=font,
+                                values=["끔", "기감 1층", "기감 4층"])
+        self.ret.current(0)
+        self.ret.pack(side="left", padx=2)
+        tk.Label(opt2, text="(리스타트 → 초급 던전 NPC → 사냥터 → Alt+G)", font=font, fg="#888").pack(side="left", padx=4)
         self.status = tk.Label(opt, text="● 정지됨", font=("맑은 고딕", 9, "bold"), fg="#888")
         self.status.pack(side="right", padx=4)
 
@@ -247,8 +255,11 @@ class App:
         if self.my_doll.get():
             args.append("--my-purple-doll")
             self.write("내 인형이 보라색: 내 캐릭터 가까이 있는 보라색 인형 1마리는 무시합니다.", "info")
+        r = self.ret.current()
+        if r > 0:
+            args += ["--auto-return", ["", "1f", "4f"][r]]
         self.proc = self.run(args, "escape_end")
-        for w in (self.btn_start, self.combo, self.btn_find, self.chk):
+        for w in (self.btn_start, self.combo, self.btn_find, self.chk, self.ret):
             w.configure(state="disabled")
         self.btn_stop.configure(state="normal")
         self.status.configure(text="● 감시 중", fg="#2e7d32")
@@ -268,6 +279,7 @@ class App:
         self.combo.configure(state="readonly")
         self.btn_find.configure(state="normal")
         self.chk.configure(state="normal")
+        self.ret.configure(state="readonly")
         self.btn_stop.configure(state="disabled")
         self.status.configure(text="● 정지됨", fg="#888")
 

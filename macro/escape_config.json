@@ -140,5 +140,26 @@
     "max_size": 18,
     "body_area": 160,
     "body_near": 45
+  },
+  "auto_return": {
+    "restart_threshold": 0.85,
+    "npc_threshold": 0.85,
+    "npc_click_offset": [
+      46,
+      42
+    ],
+    "menu_threshold": 0.85,
+    "place_threshold": 0.8,
+    "return_key": "f8",
+    "hunt_hotkey": [
+      "alt",
+      "g"
+    ],
+    "max_tries": 20,
+    "after_restart_sec": 2.0,
+    "after_return_sec": 1.5,
+    "menu_wait_sec": 8,
+    "arrive_wait_sec": 10,
+    "before_hunt_sec": 1.0
   }
 }

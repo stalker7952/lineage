@@ -52,6 +52,7 @@ def main():
     rs = cfg.get("recent_screens", {})
     os.makedirs(os.path.join("logs", "recent"), exist_ok=True)
     last_save, save_idx = 0.0, 0
+    window.bring_to_front(hwnd)  # 시작할 때 게임 창을 맨 앞으로
     log("감시 시작. 멈추려면 Ctrl+C")
     last_tp = 0.0
     while True:

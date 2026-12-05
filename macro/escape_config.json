@@ -6,9 +6,9 @@
   "hp": {
     "enabled": true,
     "teleport_below_percent": 70,
-    "bar_y": 480,
-    "bar_x_start": 165,
-    "bar_x_end": 285
+    "bar_y": 478,
+    "bar_x_start": 150,
+    "bar_x_end": 289
   },
   "other_player": {
     "enabled": false,
@@ -37,7 +37,7 @@
       800,
       470
     ],
-    "threshold": 0.85,
+    "threshold": 0.75,
     "my_position": [
       400,
       215

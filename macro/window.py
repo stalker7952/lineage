@@ -1,0 +1,72 @@
+"""게임 창 찾기, 앞으로 가져오기, 창 안쪽 화면 캡처."""
+import ctypes
+import time
+
+import mss
+import numpy as np
+import win32con
+import win32gui
+
+# 화면 배율(125% 등)이 있어도 좌표가 맞도록 설정
+try:
+    ctypes.windll.shcore.SetProcessDpiAwareness(2)
+except Exception:
+    ctypes.windll.user32.SetProcessDPIAware()
+
+
+def find_window(title_part):
+    """창 제목에 title_part가 들어간 첫 번째 창의 핸들을 돌려준다."""
+    found = []
+
+    def cb(hwnd, _):
+        if win32gui.IsWindowVisible(hwnd) and title_part.lower() in win32gui.GetWindowText(hwnd).lower():
+            found.append(hwnd)
+
+    win32gui.EnumWindows(cb, None)
+    return found[0] if found else None
+
+
+def list_windows():
+    titles = []
+
+    def cb(hwnd, _):
+        t = win32gui.GetWindowText(hwnd)
+        if win32gui.IsWindowVisible(hwnd) and t.strip():
+            titles.append(t)
+
+    win32gui.EnumWindows(cb, None)
+    return titles
+
+
+def client_rect(hwnd):
+    """창 안쪽(테두리·제목줄 제외) 영역의 화면 좌표 (left, top, width, height)."""
+    _, _, w, h = win32gui.GetClientRect(hwnd)
+    left, top = win32gui.ClientToScreen(hwnd, (0, 0))
+    return left, top, w, h
+
+
+def bring_to_front(hwnd):
+    if win32gui.IsIconic(hwnd):
+        win32gui.ShowWindow(hwnd, win32con.SW_RESTORE)
+    try:
+        win32gui.SetForegroundWindow(hwnd)
+    except Exception:
+        # Windows가 막을 때: Alt 키를 한 번 눌렀다 떼면 허용되는 경우가 많음
+        ctypes.windll.user32.keybd_event(0x12, 0, 0, 0)
+        ctypes.windll.user32.keybd_event(0x12, 0, 2, 0)
+        win32gui.SetForegroundWindow(hwnd)
+    time.sleep(0.3)
+
+
+def capture(hwnd):
+    """창 안쪽 화면을 BGR 이미지(numpy 배열)로 돌려준다."""
+    left, top, w, h = client_rect(hwnd)
+    with mss.mss() as sct:
+        img = np.array(sct.grab({"left": left, "top": top, "width": w, "height": h}))
+    return img[:, :, :3]
+
+
+def to_screen(hwnd, x, y):
+    """창 안쪽 좌표 (x, y)를 모니터 전체 좌표로 바꾼다."""
+    left, top, _, _ = client_rect(hwnd)
+    return left + x, top + y

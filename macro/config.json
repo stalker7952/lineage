@@ -1,0 +1,26 @@
+{
+  "window_title_contains": "Lineage",
+  "check_interval_sec": 3,
+  "match_threshold": 0.85,
+
+  "restart": {
+    "template": "templates/restart.png",
+    "wait_after_click_sec": 5
+  },
+
+  "buffs": {
+    "double_click_points": [],
+    "wait_between_sec": 1.5,
+    "wait_after_sec": 2
+  },
+
+  "teleport": {
+    "key": "",
+    "click_point": null,
+    "wait_after_sec": 5
+  },
+
+  "auto_hunt": {
+    "hotkey": ["alt", "g"]
+  }
+}

@@ -5,12 +5,17 @@ import cv2
 import numpy as np
 
 
-def imread(path):
+def imread(path, keep_alpha=False):
     try:
         data = np.fromfile(path, dtype=np.uint8)
     except OSError:
         return None
-    return cv2.imdecode(data, cv2.IMREAD_COLOR) if data.size else None
+    if not data.size:
+        return None
+    img = cv2.imdecode(data, cv2.IMREAD_UNCHANGED if keep_alpha else cv2.IMREAD_COLOR)
+    if keep_alpha and img is not None and img.ndim == 2:
+        img = cv2.cvtColor(img, cv2.COLOR_GRAY2BGR)
+    return img
 
 
 def imwrite(path, img):

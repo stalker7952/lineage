@@ -36,10 +36,21 @@ def load_clan_marks(folder):
 
     marks = []
     for path in sorted(glob.glob(os.path.join(folder, "*.png"))):
-        img = imgio.imread(path)
+        img = imgio.imread(path, keep_alpha=True)  # 투명 부분(배경)이 있는 마크는 4채널
         if img is not None:
             marks.append((os.path.basename(path), img))
     return marks
+
+
+def match(area, tpl):
+    """템플릿 매칭. tpl이 4채널(투명 정보 있음)이면 마크 부분만 비교한다."""
+    import cv2
+
+    if tpl.ndim == 3 and tpl.shape[2] == 4:
+        mask = np.repeat((tpl[:, :, 3] > 0).astype(np.uint8)[:, :, None], 3, axis=2)
+        res = cv2.matchTemplate(area, np.ascontiguousarray(tpl[:, :, :3]), cv2.TM_CCOEFF_NORMED, mask=mask)
+        return np.nan_to_num(res, nan=0.0, posinf=0.0, neginf=0.0)
+    return cv2.matchTemplate(area, tpl, cv2.TM_CCOEFF_NORMED)
 
 
 def find_clan_mark(screen, marks, cfg):
@@ -53,7 +64,7 @@ def find_clan_mark(screen, marks, cfg):
     best = None
     for name, tpl in marks:
         th, tw = tpl.shape[:2]
-        res = cv2.matchTemplate(area, tpl, cv2.TM_CCOEFF_NORMED)
+        res = match(area, tpl)
         ys, xs = np.nonzero(res >= cfg["threshold"])
         for x, y in zip(xs, ys):
             cx, cy = x0 + x + tw // 2, y0 + y + th // 2
@@ -136,7 +147,7 @@ def _is_ignored(screen, x, y, w, h, ignores, threshold):
         win = screen[ay0:y + h + pad + th, ax0:x + w + pad + tw]
         if win.shape[0] < th or win.shape[1] < tw:
             continue
-        if cv2.matchTemplate(win, tpl, cv2.TM_CCOEFF_NORMED).max() >= threshold:
+        if match(win, tpl).max() >= threshold:
             return True
     return False
 

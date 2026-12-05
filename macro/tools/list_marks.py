@@ -20,6 +20,9 @@ sheet = np.full((rows * CH + 40, COLS * CW, 3), 40, np.uint8)
 cv2.putText(sheet, f"{folder}  ({len(marks)})", (10, 28), cv2.FONT_HERSHEY_SIMPLEX, 0.7, (255, 255, 255), 2)
 for i, (name, img) in enumerate(marks):
     r, c = divmod(i, COLS)
+    if img.ndim == 3 and img.shape[2] == 4:  # 투명 부분은 회색으로
+        a = img[:, :, 3:] > 0
+        img = np.where(a, img[:, :, :3], np.uint8(90))
     big = cv2.resize(img, None, fx=Z, fy=Z, interpolation=cv2.INTER_NEAREST)
     h, w = big.shape[:2]
     x, y = c * CW + (CW - w) // 2, 40 + r * CH + 8

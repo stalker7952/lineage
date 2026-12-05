@@ -123,6 +123,9 @@ def main():
 
         # 죽었으면 (리스타트 버튼) 또는 복귀가 덜 끝났으면 → 복귀부터
         if rv:
+            if loops == 1 and rv.place(screen) == "town":
+                log("시작할 때 마을에 있음 → 바로 NPC 찾아서 사냥터로 갑니다")
+                rv_pending, rv_last = True, 0.0
             dpos = rv.dead(screen)
             if dpos or (rv_pending and time.time() - rv_last > 5):
                 rv_last = time.time()

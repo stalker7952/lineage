@@ -55,7 +55,7 @@ def bring_to_front(hwnd):
         ctypes.windll.user32.keybd_event(0x12, 0, 0, 0)
         ctypes.windll.user32.keybd_event(0x12, 0, 2, 0)
         win32gui.SetForegroundWindow(hwnd)
-    time.sleep(0.3)
+    time.sleep(0.05)
 
 
 def capture(hwnd):

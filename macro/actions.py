@@ -5,7 +5,7 @@ import pydirectinput
 
 from window import to_screen
 
-pydirectinput.PAUSE = 0.05
+pydirectinput.PAUSE = 0.01
 pydirectinput.FAILSAFE = True  # 마우스를 화면 왼쪽 위 끝으로 옮기면 즉시 멈춤
 
 
@@ -24,7 +24,9 @@ def double_click(hwnd, x, y):
 
 
 def press(key):
-    pydirectinput.press(key)
+    pydirectinput.keyDown(key)
+    time.sleep(0.03)
+    pydirectinput.keyUp(key)
 
 
 def hotkey(keys):

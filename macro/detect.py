@@ -42,6 +42,14 @@ def load_clan_marks(folder):
     return marks
 
 
+def search_box(cfg_pos, pad=20):
+    """원(위험 거리) 주변만 찾도록 영역을 줄인다 → 빨라짐."""
+    x0, y0, x1, y1 = cfg_pos["region"]
+    mx, my = cfg_pos["my_position"]
+    r = cfg_pos["danger_radius"] + pad
+    return max(x0, mx - r), max(y0, my - r), min(x1, mx + r), min(y1, my + r)
+
+
 def match(area, tpl):
     """템플릿 매칭. tpl이 4채널(투명 정보 있음)이면 마크 부분만 비교한다."""
     import cv2
@@ -53,27 +61,53 @@ def match(area, tpl):
     return cv2.matchTemplate(area, tpl, cv2.TM_CCOEFF_NORMED)
 
 
-def find_clan_mark(screen, marks, cfg):
-    """내 캐릭터에서 danger_radius 안쪽에 등록된 혈맹 마크가 있으면 (파일이름, 거리, 일치도), 없으면 None.
-    내 캐릭터 바로 위(ignore_radius 안쪽)는 내 마크라서 뺀다."""
+def _gray(tpl):
     import cv2
 
-    x0, y0, x1, y1 = cfg["region"]
+    g = cv2.cvtColor(np.ascontiguousarray(tpl[:, :, :3]), cv2.COLOR_BGR2GRAY)
+    if tpl.shape[2] == 4:
+        return g, (tpl[:, :, 3] > 0).astype(np.uint8)
+    return g, None
+
+
+_gray_cache = {}
+
+
+def find_clan_mark(screen, marks, cfg):
+    """내 캐릭터에서 danger_radius 안쪽에 등록된 혈맹 마크가 있으면 (파일이름, 거리, 일치도), 없으면 None.
+    내 캐릭터 바로 위(ignore_radius 안쪽)는 내 마크라서 뺀다.
+    빠르게 하려고 흑백으로 먼저 후보를 고르고, 후보 자리만 색까지 비교한다."""
+    import cv2
+
+    x0, y0, x1, y1 = search_box(cfg)
     mx, my = cfg["my_position"]
     area = screen[y0:y1, x0:x1]
+    gray = cv2.cvtColor(area, cv2.COLOR_BGR2GRAY)
+    pre = cfg.get("gray_prefilter", 0.55)
     best = None
     for name, tpl in marks:
+        key = (name, tpl.shape)
+        if key not in _gray_cache:
+            _gray_cache[key] = _gray(tpl)
+        gt, gm = _gray_cache[key]
+        if gm is not None:
+            res = cv2.matchTemplate(gray, gt, cv2.TM_CCOEFF_NORMED, mask=gm)
+            res = np.nan_to_num(res, nan=0.0, posinf=0.0, neginf=0.0)
+        else:
+            res = cv2.matchTemplate(gray, gt, cv2.TM_CCOEFF_NORMED)
         th, tw = tpl.shape[:2]
-        res = match(area, tpl)
-        ys, xs = np.nonzero(res >= cfg["threshold"])
+        ys, xs = np.nonzero(res >= pre)
         for x, y in zip(xs, ys):
             cx, cy = x0 + x + tw // 2, y0 + y + th // 2
             dist = ((cx - mx) ** 2 + (cy - my) ** 2) ** 0.5
-            if cfg["ignore_radius"] < dist <= cfg["danger_radius"] and not in_ignore_box(cx, cy, cfg):
-                if best is None or dist < best[1]:
-                    best = (name, dist, float(res[y, x]))
+            if not (cfg["ignore_radius"] < dist <= cfg["danger_radius"]) or in_ignore_box(cx, cy, cfg):
+                continue
+            if best is not None and dist >= best[1]:
+                continue
+            score = float(match(area[y:y + th, x:x + tw], tpl).max())  # 색까지 비교
+            if score >= cfg["threshold"]:
+                best = (name, dist, score)
     return best
-
 
 def find_any_mark(screen, cfg_any, cfg_pos, ignores):
     """모양과 상관없이 '마크 크기의 작고 색이 진한 그림'을 찾는다.

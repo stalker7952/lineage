@@ -55,7 +55,11 @@ def main():
     window.bring_to_front(hwnd)  # 시작할 때 게임 창을 맨 앞으로
     log("감시 시작. 멈추려면 Ctrl+C")
     last_tp = 0.0
+    loops, t_start = 0, time.time()
     while True:
+        loops += 1
+        if loops == 100:
+            log(f"한 번 확인에 평균 {(time.time() - t_start) / 100 * 1000:.0f}ms (대기 시간 포함)")
         if not win32gui.IsWindow(hwnd):
             log("게임 창이 닫혔습니다. 종료합니다.")
             break
@@ -66,7 +70,7 @@ def main():
         if rs.get("enabled") and time.time() - last_save >= rs["every_sec"]:
             import imgio
             save_idx = save_idx % rs["keep"] + 1
-            imgio.imwrite(os.path.join("logs", "recent", f"recent_{save_idx:02d}.png"), screen)
+            imgio.imwrite(os.path.join("logs", "recent", f"recent_{save_idx:02d}.jpg"), screen)
             last_save = time.time()
 
         if cfg["hp"]["enabled"]:

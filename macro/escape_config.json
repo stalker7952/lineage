@@ -1,6 +1,6 @@
 {
   "window_title_contains": "Lineage Windows Client",
-  "check_interval_sec": 0.3,
+  "check_interval_sec": 0.1,
   "teleport_key": "f7",
   "cooldown_sec": 4,
   "hp": {

@@ -41,6 +41,12 @@ def main():
     cm = cfg["clan_mark"]
     marks = detect.load_clan_marks(cm["folder"]) if cm["enabled"] else []
     log(f"등록된 혈맹 마크 {len(marks)}개")
+    am = cfg["any_mark"]
+    ignores = detect.load_clan_marks(am["ignore_folder"]) if am["enabled"] else []
+    if am["enabled"]:
+        log(f"모든 마크 감지 켬 (무시할 그림 {len(ignores)}개)")
+    os.makedirs("logs", exist_ok=True)
+    streak = 0
     log("감시 시작. 멈추려면 Ctrl+C")
     last_tp = 0.0
     while True:
@@ -60,6 +66,12 @@ def main():
             if hit:
                 reason = f"가까이 다른 유저 ({hit[0]}, 거리 {hit[1]:.0f}px)"
 
+        if not reason and am["enabled"]:
+            hit = detect.find_any_mark(screen, am, cm, ignores)
+            streak = streak + 1 if hit else 0
+            if hit and streak >= am["need_frames_in_a_row"]:
+                reason = f"가까이 마크 크기 그림 (위치 {hit[0]},{hit[1]}, 거리 {hit[2]:.0f}px)"
+
         op = cfg["other_player"]
         if not reason and op["enabled"] and op["name_colors_bgr"]:
             n = detect.other_player_pixels(screen, op)
@@ -72,6 +84,10 @@ def main():
                 window.bring_to_front(hwnd)
             actions.press(cfg["teleport_key"])
             last_tp = time.time()
+            streak = 0
+            if am.get("save_screenshot_on_teleport"):
+                import cv2
+                cv2.imwrite(os.path.join("logs", time.strftime("tp_%m%d_%H%M%S.png")), screen)
 
         time.sleep(cfg["check_interval_sec"])
 

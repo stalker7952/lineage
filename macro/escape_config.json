@@ -44,5 +44,17 @@
     ],
     "ignore_radius": 40,
     "danger_radius": 125
+  },
+  "any_mark": {
+    "enabled": true,
+    "min_size": 8,
+    "max_size": 16,
+    "min_saturation": 120,
+    "min_brightness": 120,
+    "min_fill": 0.35,
+    "need_frames_in_a_row": 2,
+    "ignore_folder": "templates/ignore",
+    "ignore_threshold": 0.75,
+    "save_screenshot_on_teleport": true
   }
 }

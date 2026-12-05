@@ -62,3 +62,47 @@ def find_clan_mark(screen, marks, cfg):
                 if best is None or dist < best[1]:
                     best = (name, dist, float(res[y, x]))
     return best
+
+
+def find_any_mark(screen, cfg_any, cfg_pos, ignores):
+    """모양과 상관없이 '마크 크기의 작고 색이 진한 그림'을 찾는다.
+    내 캐릭터에서 ignore_radius~danger_radius 사이에 있는 것 중 가장 가까운 것의 (x, y, 거리)를, 없으면 None.
+    ignores: 무시할 그림(자주 나오는 몬스터 등) 목록."""
+    import cv2
+
+    x0, y0, x1, y1 = cfg_pos["region"]
+    mx, my = cfg_pos["my_position"]
+    area = screen[y0:y1, x0:x1]
+    hsv = cv2.cvtColor(area, cv2.COLOR_BGR2HSV)
+    mask = ((hsv[:, :, 1] > cfg_any["min_saturation"]) & (hsv[:, :, 2] > cfg_any["min_brightness"])).astype(np.uint8)
+    n, _, stats, _ = cv2.connectedComponentsWithStats(mask, 8)
+    lo, hi = cfg_any["min_size"], cfg_any["max_size"]
+    best = None
+    for i in range(1, n):
+        x, y, w, h, a = stats[i]
+        if not (lo <= w <= hi and lo <= h <= hi) or a < cfg_any["min_fill"] * w * h:
+            continue
+        cx, cy = x0 + x + w // 2, y0 + y + h // 2
+        dist = ((cx - mx) ** 2 + (cy - my) ** 2) ** 0.5
+        if not (cfg_pos["ignore_radius"] < dist <= cfg_pos["danger_radius"]):
+            continue
+        if _is_ignored(screen, x0 + x, y0 + y, w, h, ignores, cfg_any["ignore_threshold"]):
+            continue
+        if best is None or dist < best[2]:
+            best = (cx, cy, dist)
+    return best
+
+
+def _is_ignored(screen, x, y, w, h, ignores, threshold):
+    import cv2
+
+    for _, tpl in ignores:
+        th, tw = tpl.shape[:2]
+        pad = 8
+        ax0, ay0 = max(x - pad - tw, 0), max(y - pad - th, 0)
+        win = screen[ay0:y + h + pad + th, ax0:x + w + pad + tw]
+        if win.shape[0] < th or win.shape[1] < tw:
+            continue
+        if cv2.matchTemplate(win, tpl, cv2.TM_CCOEFF_NORMED).max() >= threshold:
+            return True
+    return False

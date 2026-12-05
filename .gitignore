@@ -1,0 +1,6 @@
+macro/logs/
+__pycache__/
+macro/screen_*.png
+macro/screenshot_*.png
+macro/range.png
+macro/hp_check.png

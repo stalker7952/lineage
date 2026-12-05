@@ -49,10 +49,13 @@ python main.py          # 실제 실행
 - HP가 70% 아래로 떨어짐 (`escape_config.json`의 `hp`)
 - 내 캐릭터에서 `danger_radius`(125px) 안쪽에 등록해 둔 혈맹 마크가 보임 (`clan_mark`, 마크 사진은 `templates/clans/`에 저장. 이름은 마우스를 올려야만 보여서 이름 색 감지는 끔)
 
+- 모양과 상관없이 마크 크기(8~16px)의 작고 색이 진한 그림이 위험 거리 안에 2번 연속 보임 (`any_mark`). 잘못 잡히는 몬스터는 `templates/ignore/`에 등록. 텔레포트할 때마다 화면을 `macro/logs/`에 저장
+
 ```
 python escape.py --test     # 3초 뒤 F7 한 번 눌러 보기
 python tools/hp_check.py    # HP 바 위치가 맞는지 확인
 python tools/save_mark.py 혈맹이름   # 다른 유저 혈맹 마크 등록
 python tools/show_range.py  # 내 위치와 위험 거리 원을 range.png로 확인
+python tools/save_mark.py 이름 --ignore   # 마크로 잘못 잡히는 몬스터 등을 무시 목록에 등록
 python escape.py            # 실제 실행
 ```

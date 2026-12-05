@@ -2,7 +2,9 @@
   "window_title_contains": "Lineage Windows Client",
   "check_interval_sec": 0.01,
   "teleport_key": "f7",
-  "cooldown_sec": 1.0,
+  "cooldown_sec": 0.5,
+  "min_cooldown_sec": 0.15,
+  "landed_diff": 20,
   "hp": {
     "enabled": false,
     "teleport_below_percent": 70,

@@ -7,6 +7,8 @@ import os
 import sys
 import time
 
+import numpy as np
+
 os.chdir(os.path.dirname(os.path.abspath(__file__)))
 
 import win32gui
@@ -63,6 +65,7 @@ def main():
     window.bring_to_front(hwnd)  # 시작할 때 게임 창을 맨 앞으로
     log("감시 시작. 멈추려면 Ctrl+C")
     last_tp = 0.0
+    tp_snap, landed = None, True
     loops, t_start = 0, time.time()
     t_cap = t_det = 0.0
     while True:
@@ -122,13 +125,23 @@ def main():
             if n >= op["min_pixels"]:
                 reason = f"다른 유저 감지 (점 {n}개)"
 
-        if reason and time.time() - last_tp > cfg["cooldown_sec"]:
+        # 텔레포트 뒤 새 장소가 화면에 나타났는지 확인 → 나타나면 1초를 기다리지 않고 바로 다시 감시
+        if tp_snap is not None and not landed and time.time() - last_tp > cfg.get("min_cooldown_sec", 0.15):
+            now_small = _small(screen)
+            if (float(now_small.mean()) > 35
+                    and float(np.abs(now_small.astype(np.int16) - tp_snap).mean()) > cfg.get("landed_diff", 25)):
+                landed = True
+                log(f"새 장소 도착 ({(time.time() - last_tp) * 1000:.0f}ms) → 바로 감시")
+        ready = landed or time.time() - last_tp > cfg["cooldown_sec"]
+
+        if reason and ready:
             log(f"{reason} → {cfg['teleport_key'].upper()} 텔레포트")
             if win32gui.GetForegroundWindow() != hwnd:
                 window.bring_to_front(hwnd)
             actions.press(cfg["teleport_key"])
             last_tp = time.time()
             streak = 0
+            tp_snap, landed = _small(screen).astype(np.int16), False
             if am.get("save_screenshot_on_teleport"):
                 import imgio
                 imgio.imwrite(os.path.join("logs", time.strftime("tp_%m%d_%H%M%S.jpg")), screen)
@@ -150,6 +163,13 @@ def main():
                 last_buff_press, buff_miss = time.time(), 0
 
         time.sleep(cfg["check_interval_sec"])
+
+
+def _small(screen):
+    """화면을 작게 줄인 흑백 그림 (텔레포트 전후 비교용)."""
+    import cv2
+    g = cv2.cvtColor(screen[45:470], cv2.COLOR_BGR2GRAY)
+    return cv2.resize(g, (g.shape[1] // 8, g.shape[0] // 8), interpolation=cv2.INTER_AREA)
 
 
 if __name__ == "__main__":

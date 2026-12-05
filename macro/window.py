@@ -63,7 +63,7 @@ def capture(hwnd):
     left, top, w, h = client_rect(hwnd)
     with mss.mss() as sct:
         img = np.array(sct.grab({"left": left, "top": top, "width": w, "height": h}))
-    return img[:, :, :3]
+    return np.ascontiguousarray(img[:, :, :3])  # OpenCV 그리기 함수가 쓸 수 있게 연속 배열로
 
 
 def to_screen(hwnd, x, y):

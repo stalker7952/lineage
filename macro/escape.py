@@ -74,13 +74,24 @@ def main():
             if 0 < hp < cfg["hp"]["teleport_below_percent"]:
                 reason = f"HP {hp:.0f}%"
 
+        # 마우스가 위쪽 버프 아이콘 위에 있으면 설명 상자(툴팁)가 뜨므로 그 줄은 이번엔 무시
+        cm_now = cm
+        try:
+            import win32api
+            mx_, my_ = win32api.GetCursorPos()
+            l_, t_, w_, h_ = window.client_rect(hwnd)
+            if 0 <= mx_ - l_ < w_ and 0 <= my_ - t_ < 45:
+                cm_now = dict(cm, ignore_boxes=cm.get("ignore_boxes", []) + [[0, 0, w_, 120]])
+        except Exception:
+            pass
+
         if not reason and marks:
-            hit = detect.find_clan_mark(screen, marks, cm)
+            hit = detect.find_clan_mark(screen, marks, cm_now)
             if hit:
                 reason = f"가까이 다른 유저 ({hit[0]}, 거리 {hit[1]:.0f}px)"
 
         if not reason and am["enabled"]:
-            hit = detect.find_any_mark(screen, am, cm, ignores)
+            hit = detect.find_any_mark(screen, am, cm_now, ignores)
             streak = streak + 1 if hit else 0
             if hit and streak >= am["need_frames_in_a_row"]:
                 reason = f"가까이 마크 크기 그림 (위치 {hit[0]},{hit[1]}, 거리 {hit[2]:.0f}px)"

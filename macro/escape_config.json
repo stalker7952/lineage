@@ -43,6 +43,6 @@
       215
     ],
     "ignore_radius": 40,
-    "danger_radius": 100
+    "danger_radius": 125
   }
 }

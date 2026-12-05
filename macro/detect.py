@@ -43,16 +43,22 @@ def load_clan_marks(folder):
 
 
 def find_clan_mark(screen, marks, cfg):
-    """화면(내 캐릭터 주변 제외)에서 등록된 혈맹 마크가 보이면 (파일이름, 일치도), 없으면 None."""
+    """내 캐릭터에서 danger_radius 안쪽에 등록된 혈맹 마크가 있으면 (파일이름, 거리, 일치도), 없으면 None.
+    내 캐릭터 바로 위(ignore_radius 안쪽)는 내 마크라서 뺀다."""
     import cv2
 
     x0, y0, x1, y1 = cfg["region"]
-    area = screen[y0:y1, x0:x1].copy()
-    ix0, iy0, ix1, iy1 = cfg["ignore_box_around_center"]
-    area[max(iy0 - y0, 0):max(iy1 - y0, 0), max(ix0 - x0, 0):max(ix1 - x0, 0)] = 0
+    mx, my = cfg["my_position"]
+    area = screen[y0:y1, x0:x1]
+    best = None
     for name, tpl in marks:
+        th, tw = tpl.shape[:2]
         res = cv2.matchTemplate(area, tpl, cv2.TM_CCOEFF_NORMED)
-        score = float(res.max())
-        if score >= cfg["threshold"]:
-            return name, score
-    return None
+        ys, xs = np.nonzero(res >= cfg["threshold"])
+        for x, y in zip(xs, ys):
+            cx, cy = x0 + x + tw // 2, y0 + y + th // 2
+            dist = ((cx - mx) ** 2 + (cy - my) ** 2) ** 0.5
+            if cfg["ignore_radius"] < dist <= cfg["danger_radius"]:
+                if best is None or dist < best[1]:
+                    best = (name, dist, float(res[y, x]))
+    return best

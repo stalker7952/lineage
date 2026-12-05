@@ -58,7 +58,7 @@ def main():
         if not reason and marks:
             hit = detect.find_clan_mark(screen, marks, cm)
             if hit:
-                reason = f"혈맹 마크 감지 ({hit[0]}, 일치도 {hit[1]:.2f})"
+                reason = f"가까이 다른 유저 ({hit[0]}, 거리 {hit[1]:.0f}px)"
 
         op = cfg["other_player"]
         if not reason and op["enabled"] and op["name_colors_bgr"]:

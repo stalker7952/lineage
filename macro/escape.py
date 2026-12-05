@@ -65,7 +65,7 @@ def main():
     window.bring_to_front(hwnd)  # 시작할 때 게임 창을 맨 앞으로
     log("감시 시작. 멈추려면 Ctrl+C")
     last_tp = 0.0
-    tp_snap, landed = None, True
+    prev_small, landed = None, True
     loops, t_start = 0, time.time()
     t_cap = t_det = 0.0
     while True:
@@ -125,13 +125,16 @@ def main():
             if n >= op["min_pixels"]:
                 reason = f"다른 유저 감지 (점 {n}개)"
 
-        # 텔레포트 뒤 새 장소가 화면에 나타났는지 확인 → 나타나면 1초를 기다리지 않고 바로 다시 감시
-        if tp_snap is not None and not landed and time.time() - last_tp > cfg.get("min_cooldown_sec", 0.15):
-            now_small = _small(screen)
-            if (float(now_small.mean()) > 35
-                    and float(np.abs(now_small.astype(np.int16) - tp_snap).mean()) > cfg.get("landed_diff", 25)):
-                landed = True
-                log(f"새 장소 도착 ({(time.time() - last_tp) * 1000:.0f}ms) → 바로 감시")
+        # 텔레포트 뒤 새 장소가 화면에 나타났는지 확인 → 나타나면 기다리지 않고 바로 다시 감시
+        # 바로 앞 화면과 비교해서 한순간에 크게 바뀌면(장소 이동·검은 화면) 도착으로 본다.
+        # 걸어갈 때는 조금씩만 바뀌어서 도착으로 착각하지 않는다.
+        now_small = _small(screen).astype(np.int16)
+        if (prev_small is not None and not landed and last_tp
+                and time.time() - last_tp > cfg.get("min_cooldown_sec", 0.15)
+                and float(np.abs(now_small - prev_small).mean()) > cfg.get("landed_diff", 16)):
+            landed = True
+            log(f"새 장소 도착 ({(time.time() - last_tp) * 1000:.0f}ms) → 바로 감시")
+        prev_small = now_small
         ready = landed or time.time() - last_tp > cfg["cooldown_sec"]
 
         if reason and ready:
@@ -141,7 +144,7 @@ def main():
             actions.press(cfg["teleport_key"])
             last_tp = time.time()
             streak = 0
-            tp_snap, landed = _small(screen).astype(np.int16), False
+            landed = False
             if am.get("save_screenshot_on_teleport"):
                 import imgio
                 imgio.imwrite(os.path.join("logs", time.strftime("tp_%m%d_%H%M%S.jpg")), screen)

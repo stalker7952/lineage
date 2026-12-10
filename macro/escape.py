@@ -81,6 +81,9 @@ def main():
         import imgio
         for b in [dict(bf, name=bf.get("name", "코마"))] + [dict(bf, **e) for e in cfg.get("extra_buffs", []) if e.get("enabled", True)]:
             b["img"] = imgio.imread(b["icon"])
+            if b["img"] is None:
+                log(f"[주의] {b['name']} 버프 그림이 없습니다: {b['icon']} → 이 버프는 확인 안 함")
+                continue
             b["last_check"], b["last_press"], b["miss"] = 0.0, 0.0, 0
             buffs.append(b)
             log(f"버프 확인 켬: {b['name']} 아이콘이 없으면 {b['key'].upper()} ({b['check_every_sec'] // 60}분마다 확인)")

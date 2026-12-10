@@ -123,7 +123,7 @@ class App:
         self.chk_sell.pack(side="left", padx=(8, 0))
         self.sell_n = tk.Spinbox(opt2, from_=100, to=9999, increment=100, width=5, font=font)
         self.sell_n.delete(0, "end")
-        self.sell_n.insert(0, "600")
+        self.sell_n.insert(0, str(self.cfg.get("auto_return", {}).get("sell_over_default", 600)))
         self.sell_n.pack(side="left")
         tk.Label(opt2, text="개 넘으면 팔기", font=font).pack(side="left")
         self.status = tk.Label(opt, text="● 정지됨", font=("맑은 고딕", 9, "bold"), fg="#888")
@@ -270,6 +270,7 @@ class App:
             if self.sell.get():
                 try:
                     n = max(1, int(self.sell_n.get()))
+                    self.save_sell_default(n)
                 except ValueError:
                     n = 600
                 args += ["--sell-over", str(n)]
@@ -325,6 +326,18 @@ class App:
             self.write("새 마크를 적용하려고 다시 시작합니다.", "info")
             self.stop(quiet=True)
             self.root.after(500, self.start)
+
+    def save_sell_default(self, n):
+        """할파스 기준 숫자를 기억 → 다음에 켤 때 그 숫자로 시작."""
+        try:
+            path = os.path.join(HERE, "escape_config.json")
+            cfg = json.load(open(path, encoding="utf-8"))
+            if cfg.setdefault("auto_return", {}).get("sell_over_default") != n:
+                cfg["auto_return"]["sell_over_default"] = n
+                with open(path, "w", encoding="utf-8") as f:
+                    json.dump(cfg, f, ensure_ascii=False, indent=2)
+        except Exception:
+            pass
 
     def send_chat(self):
         """게임 채팅창에 명령어들을 차례로 입력 (escape_config.json 의 chat_commands)."""

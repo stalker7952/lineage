@@ -171,7 +171,8 @@
     "sell_qty_offset": [
       169,
       24
-    ]
+    ],
+    "sell_over_default": 500
   },
   "extra_buffs": [
     {

@@ -333,7 +333,7 @@ class App:
             return
         cfg = json.load(open(os.path.join(HERE, "escape_config.json"), encoding="utf-8"))
         lines = cfg.get("chat_commands", [".전체멘트 끔", ".루팅멘트 끔", ".이펙트 끔"])
-        method = cfg.get("chat_method", "paste")
+        method = cfg.get("chat_method", "keys")
         self.btn_chat.configure(state="disabled")
 
         def work():

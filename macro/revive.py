@@ -192,6 +192,8 @@ class Revive:
             v, (x, y) = self._find(s, t, m, (0, 40, 800, 450))
             if v < c.get("npc_threshold", 0.85):
                 self.log(f"매입상단 안 보임 → {key.upper()} 귀환 ({i}번째)")
+                if i % 10 == 0:
+                    self.log("※ 계속 못 찾으면 게임에서 이름 표시가 꺼져 있지 않은지 확인하세요 (이름 글자로 NPC를 찾습니다)")
                 self._key(key)
                 time.sleep(c.get("after_return_sec", 1.5))
                 continue
@@ -282,6 +284,8 @@ class Revive:
             npc = self.find_npc(s)
             if not npc:
                 self.log(f"NPC 안 보임 → {c.get('return_key', 'f8').upper()} 귀환 ({i}번째)")
+                if i % 10 == 0:
+                    self.log("※ 계속 못 찾으면 게임에서 이름 표시가 꺼져 있지 않은지 확인하세요 (이름 글자로 NPC를 찾습니다)")
                 self._key(c.get("return_key", "f8"))
                 time.sleep(c.get("after_return_sec", 1.5))
                 continue

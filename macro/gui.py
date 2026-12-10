@@ -387,7 +387,7 @@ def run_script():
     runpy.run_path(path, run_name="__main__")
 
 
-if False:  # exe 만들 때 필요한 부품을 같이 넣으라는 표시 (실행은 안 됨)
+if os.environ.get("LINEAGE_MACRO_NEVER_SET"):  # exe 만들 때 필요한 부품을 같이 넣으라는 표시 (실행은 안 됨)
     import actions, detect, imgio, window  # noqa
     import cv2, mss, numpy, pydirectinput, win32api, win32clipboard, win32con, win32event, win32gui, winerror  # noqa
     import chat  # noqa

@@ -264,9 +264,10 @@ def find_purple_doll(screen, cfg_pd, cfg_pos):
             continue
         found.append((cx, cy, dist))
     found.sort(key=lambda f: f[2])
-    # 내 인형도 보라색이면: 내 캐릭터 가까이 있는 1마리는 내 것으로 보고 뺀다
-    if cfg_pd.get("my_doll_purple") and found and found[0][2] <= cfg_pd.get("my_doll_radius", 150):
-        found = found[1:]
+    # 내 인형도 보라색이면: 내 캐릭터 가까이(my_doll_radius 안) 있는 보라색은 전부 내 인형으로 보고 뺀다
+    # (인형 한 마리가 머리·날개 등 여러 조각으로 잡히기도 해서 1조각만 빼면 계속 텔레포트됨)
+    if cfg_pd.get("my_doll_purple"):
+        found = [f for f in found if f[2] > cfg_pd.get("my_doll_radius", 150)]
     return found[0] if found else None
 
 

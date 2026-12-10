@@ -96,7 +96,9 @@ class App:
                                   activebackground="#d32f2f", command=self.stop, state="disabled")
         self.btn_mark = tk.Button(bar, text="+ 혈맹 마크 추가", font=bfont, bg="#1565c0", fg="white",
                                   activebackground="#1976d2", command=self.add_mark)
-        for b in (self.btn_start, self.btn_stop, self.btn_mark):
+        self.btn_chat = tk.Button(bar, text="⌨ 멘트·이펙트 끔", font=bfont, bg="#6a1b9a", fg="white",
+                                  activebackground="#7b1fa2", command=self.send_chat)
+        for b in (self.btn_start, self.btn_stop, self.btn_mark, self.btn_chat):
             b.pack(side="left", expand=True, fill="x", padx=2)
 
         tk.Label(opt, text="감시할 창:", font=font).pack(side="left")
@@ -324,6 +326,27 @@ class App:
             self.stop(quiet=True)
             self.root.after(500, self.start)
 
+    def send_chat(self):
+        """게임 채팅창에 명령어들을 차례로 입력 (escape_config.json 의 chat_commands)."""
+        if not self.hwnd:
+            self.write("리니지 창이 없습니다. [창 찾기]를 누르세요.", "info")
+            return
+        cfg = json.load(open(os.path.join(HERE, "escape_config.json"), encoding="utf-8"))
+        lines = cfg.get("chat_commands", [".전체멘트 끔", ".루팅멘트 끔", ".이펙트 끔"])
+        method = cfg.get("chat_method", "paste")
+        self.btn_chat.configure(state="disabled")
+
+        def work():
+            try:
+                import chat
+                chat.send_lines(self.hwnd, lines, method, log=lambda m: self.q.put(("line", m)))
+                self.q.put(("line", "명령어 입력 끝"))
+            except Exception as ex:
+                self.q.put(("line", f"명령어 입력 실패: {ex}"))
+            self.root.after(0, lambda: self.btn_chat.configure(state="normal"))
+
+        threading.Thread(target=work, daemon=True).start()
+
     def open_manual(self):
         path = os.path.join(HERE, "0_START_HERE.txt")
         try:
@@ -366,7 +389,8 @@ def run_script():
 
 if False:  # exe 만들 때 필요한 부품을 같이 넣으라는 표시 (실행은 안 됨)
     import actions, detect, imgio, window  # noqa
-    import cv2, mss, numpy, pydirectinput, win32api, win32con, win32event, win32gui, winerror  # noqa
+    import cv2, mss, numpy, pydirectinput, win32api, win32clipboard, win32con, win32event, win32gui, winerror  # noqa
+    import chat  # noqa
 
 
 if __name__ == "__main__":

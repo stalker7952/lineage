@@ -188,5 +188,11 @@
       "check_every_sec": 60,
       "threshold": 0.75
     }
-  ]
+  ],
+  "chat_commands": [
+    ".전체멘트 끔",
+    ".루팅멘트 끔",
+    ".이펙트 끔"
+  ],
+  "chat_method": "paste"
 }

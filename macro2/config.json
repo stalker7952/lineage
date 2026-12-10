@@ -1,0 +1,40 @@
+{
+  "window_title_contains": "Gangnam Client",
+  "town_threshold": 0.7,
+  "restart_threshold": 0.85,
+  "onoff_threshold": 0.85,
+  "wait_in_town_sec": 300,
+  "buff_keys": [
+    "f9",
+    "f10",
+    "f11"
+  ],
+  "buff_key_gap_sec": 1.0,
+  "hunt_key": "f12",
+  "hunt_hotkey": [
+    "alt",
+    "g"
+  ],
+  "settings_command": ".자",
+  "settings_pos": {
+    "buff_row_y": 52,
+    "potion_row_y": 114,
+    "row_x": 130,
+    "pct90": [
+      162,
+      206
+    ],
+    "potion": [
+      113,
+      253
+    ],
+    "close": [
+      225,
+      18
+    ]
+  },
+  "chat_method": "keys",
+  "start_commands": [
+    ".전체 끔"
+  ]
+}

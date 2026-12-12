@@ -35,6 +35,6 @@
   },
   "chat_method": "keys",
   "start_commands": [
-    ".중앙멘트 끔"
+    ".전체 끔"
   ]
 }

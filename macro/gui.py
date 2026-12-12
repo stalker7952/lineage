@@ -345,7 +345,7 @@ class App:
             self.write("리니지 창이 없습니다. [창 찾기]를 누르세요.", "info")
             return
         cfg = json.load(open(os.path.join(HERE, "escape_config.json"), encoding="utf-8"))
-        lines = cfg.get("chat_commands", [".전체멘트 끔", ".루팅멘트 끔", ".이펙트 끔", ".혈마크 켬"])
+        lines = cfg.get("chat_commands", [".중앙멘트 끔", ".루팅멘트 끔", ".이펙트 끔", ".혈마크 켬"])
         method = cfg.get("chat_method", "keys")
         self.btn_chat.configure(state="disabled")
 

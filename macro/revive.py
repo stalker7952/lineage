@@ -2,6 +2,7 @@
 
 화면에서 그림을 찾아 클릭한다. 그림은 templates/places 폴더에 있다.
 """
+import ctypes
 import os
 import time
 
@@ -39,6 +40,16 @@ class Revive:
         self.row_icon = _load("sell_row_icon")[0]
         self.ok_btn = _load("sell_ok_btn")[0]
         self.potion_header = _load("potion_header")[0]
+        # 물약·주문서 자동 구매 (잡화상인)
+        self.buy_items = []  # [(이름, 인벤 아이콘, 목록 아이콘)]
+        self.buy_block_until = 0.0  # 구매 실패 후 한동안 다시 안 감
+        for key, name in (("haste", "강화 속도향상 물약"), ("brave", "농축 용기의 물약"), ("poly", "변신 주문서")):
+            inv, lst = _load("inv_" + key)[0], _load("list_" + key)[0]
+            if inv is not None and lst is not None:
+                self.buy_items.append((name, inv, lst))
+        self.general = _load("npc_general", True)
+        self.buy_dialog_btn = _load("buy_dialog_btn")[0]
+        self.buy_ok_btn = _load("buy_ok_btn")[0]
         self.digits = {n: cv2.imread(os.path.join("templates/digits", n + ".png"), 0) > 0 for n in "0123456789"}
 
     # ---------- 화면에서 찾기 ----------
@@ -117,6 +128,46 @@ class Revive:
         red = ((box[..., 2] > 200) & (box[..., 1] < 70) & (box[..., 0] < 70)).sum()
         cyan = ((box[..., 0] > 200) & (box[..., 1] > 180) & (box[..., 2] < 100)).sum()
         return ("on" if cyan > red else "off"), hx, hy
+
+    def _read_digits(self, d):
+        """노란 숫자 그림 d 를 읽어 int 로 (숫자 없으면 0)."""
+        d = d.astype(np.int16)
+        m = ((d[..., 2] > 180) & (d[..., 1] > 180) & (d[..., 0] < 110)).astype(np.uint8)
+        n, lab, st, _ = cv2.connectedComponentsWithStats(m, 8)
+        out = []
+        for i in sorted(range(1, n), key=lambda i: st[i][0]):
+            x, y, w, h, _a = st[i]
+            if not (6 <= h <= 12 and 1 <= w <= 9):
+                continue
+            g = lab[y:y + h, x:x + w] == i
+            out.append(min(self.digits, key=lambda k: self._diff(g, self.digits[k])))
+        return int("".join(out)) if out else 0
+
+    def item_count(self, screen, icon):
+        """인벤토리에서 icon 을 찾아 그 칸의 숫자를 읽음. 아이콘이 없으면 0 (다 씀)."""
+        v, (ix, iy) = self._find(screen, icon, box=(490, 480, 650, 600))
+        if v < self.cfg.get("buy_icon_threshold", 0.92):
+            return 0
+        sx, sy = ix - 5, iy - 2  # 칸 왼쪽 위
+        return self._read_digits(screen[sy + 14:sy + 32, sx + 1:sx + 32]) or 1  # 숫자가 없으면 1개
+
+    def inventory_visible(self, screen):
+        v, _ = self._find(screen, self.inv_icon, box=(490, 480, 650, 600))
+        if v >= 0.8:
+            return True
+        return any(self._find(screen, inv, box=(490, 480, 650, 600))[0] >= 0.92 for _n, inv, _l in self.buy_items)
+
+    def buy_counts(self, screen):
+        return {name: self.item_count(screen, inv) for name, inv, _l in self.buy_items}
+
+    def need_buy(self, screen):
+        """물약·주문서 중 하나라도 buy_under(2)개 이하면 True."""
+        if not self.buy_items or not self.cfg.get("auto_buy", True) or time.time() < self.buy_block_until:
+            return False
+        if not self.inventory_visible(screen):
+            return False
+        under = self.cfg.get("buy_under", 2)
+        return any(n <= under for n in self.buy_counts(screen).values())
 
     def halpas_count(self, screen):
         """인벤토리의 할파스(빨간 불꽃) 아이콘 아래 노란 숫자를 읽는다. 아이콘을 못 찾으면 None, 숫자가 없으면 0."""
@@ -222,6 +273,117 @@ class Revive:
                 return False
             time.sleep(0.5)
         return True
+
+    def _wheel(self, x, y, notches):
+        """목록 위에서 마우스 휠 (음수 = 아래로)."""
+        def do(_k):
+            actions.pydirectinput.moveTo(*window.to_screen(self.hwnd, x, y))
+            time.sleep(0.05)
+            for _ in range(abs(notches)):
+                ctypes.windll.user32.mouse_event(0x0800, 0, 0, -120 if notches < 0 else 120, 0)
+                time.sleep(0.08)
+        window.press_in(self.hwnd, None, do)
+        time.sleep(0.3)
+
+    def _type_qty(self, x, y, n):
+        self._click(x, y)
+
+        def typing(_k):
+            for _ in range(6):
+                actions.press("backspace")
+            for ch in str(n):
+                actions.press(ch)
+        window.press_in(self.hwnd, None, typing)
+        time.sleep(0.2)
+
+    def buy(self, save):
+        """잡화상인에게서 물약·주문서를 사서 각각 buy_to(20)개로 맞춤. 마을에 있는 채로 끝남."""
+        c = self.cfg
+        key = c.get("return_key", "f8")
+        goal = c.get("buy_to", 20)
+        need = {k: max(0, goal - v) for k, v in self.buy_counts(window.capture(self.hwnd)).items()}
+        self.log("물약·주문서 부족 → 마을 가서 사기: " + ", ".join(f"{k} {goal - v}개 있음" for k, v in need.items()))
+        save("buy_start")
+        self._goto_town()
+        i = 0
+        while i < c.get("buy_max_tries", 15):
+            i += 1
+            s = window.capture(self.hwnd)
+            if self.dead(s):
+                return False
+            need = {k: max(0, goal - v) for k, v in self.buy_counts(s).items()}
+            if not any(need.values()):
+                self.log("구매 완료: 모두 %d개" % goal)
+                return True
+            if self.place(s) != "town":
+                self._goto_town()
+                continue
+            t, m = self.general
+            v, (x, y) = self._find(s, t, m, (0, 40, 800, 450))
+            if v < c.get("npc_threshold", 0.85):
+                self.log(f"잡화상인 안 보임 → {key.upper()} 귀환 ({i}번째)")
+                self._key(key)
+                time.sleep(c.get("after_return_sec", 1.5))
+                continue
+            ox, oy = c.get("general_click_offset", [23, 36])
+            btn = None
+            for k in range(c.get("clicks_per_spot", 2)):
+                if k:
+                    v2, (x2, y2) = self._find(window.capture(self.hwnd), t, m, (0, 40, 800, 450))
+                    if v2 >= c.get("npc_threshold", 0.85):
+                        x, y = x2, y2
+                self.log(f"잡화상인 찾음 → 클릭 ({x + ox},{y + oy})")
+                self._click(x + ox, y + oy)
+                btn = self._wait(lambda s: self._hit(s, self.buy_dialog_btn, (0, 30, 400, 400)), c.get("menu_wait_sec", 3))
+                if btn:
+                    break
+            if not btn:
+                self.log(f"대화창 안 뜸 (멀어서?) → {key.upper()} 귀환 ({i}번째)")
+                self._key(key)
+                time.sleep(c.get("after_return_sec", 1.5))
+                continue
+            self.log("Buy 클릭")
+            self._click(btn[0] + 17, btn[1] + 8)
+            ok = self._wait(lambda s: self._hit(s, self.buy_ok_btn, (100, 300, 320, 420)), 3)
+            if not ok:
+                self.log("구매 목록이 안 뜸. 다시 시도합니다.")
+                save("buy_no_list")
+                continue
+            qx, qy = c.get("buy_qty_offset", [167, 19])
+            box = (15, 60, 75, 360)
+            typed = 0
+            for name, _inv, lst in self.buy_items:
+                n = need.get(name, 0)
+                if n <= 0:
+                    continue
+                row = None
+                for scroll in range(c.get("buy_scroll_max", 12)):
+                    row = self._hit(window.capture(self.hwnd), lst, box, c.get("buy_row_threshold", 0.93))
+                    if row:
+                        break
+                    self._wheel(130, 230, -2)  # 목록 아래로
+                if not row:
+                    self.log(f"[주의] 목록에서 {name} 을(를) 못 찾음")
+                    save("buy_no_row")
+                    continue
+                self.log(f"{name} {n}개 입력")
+                self._type_qty(row[0] + qx, row[1] + qy, n)
+                typed += 1
+            if not typed:
+                continue
+            self.log("아래 Buy 클릭 → 사기")
+            self._click(ok[0] + 14, ok[1] + 7)
+            done = self._wait(lambda s: None if any(v < goal for v in self.buy_counts(s).values()) else True, 5)
+            if done:
+                self.log("구매 완료: 모두 %d개" % goal)
+                return True
+            self.log("다 샀는지 확인 못함. 다시 시도합니다.")
+            save("buy_not_done")
+        wait_min = self.cfg.get("buy_retry_min", 30)
+        self.buy_block_until = time.time() + wait_min * 60
+        self.log(f"[주의] 구매를 끝내지 못했습니다. 사냥터로 가고, {wait_min}분 뒤에 다시 시도합니다.")
+        save("buy_fail")
+        return False
 
     def _goto_town(self):
         """F8 귀환을 눌러 기란 마을에 올 때까지."""
@@ -342,6 +504,8 @@ class Revive:
         if self.need_sell(window.capture(self.hwnd)):
             if not self.sell(save):
                 return False
+        if self.need_buy(window.capture(self.hwnd)):
+            self.buy(save)
 
         i = 0
         while c.get("max_tries", 0) <= 0 or i < c["max_tries"]:  # 0이면 성공할 때까지 계속

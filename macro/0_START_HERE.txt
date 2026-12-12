@@ -116,3 +116,11 @@
 - 리스타트 → 마을 도착 → F12 → 자동물약이 OFF 면 [시작] 클릭 → ON 확인 → Close
 - 그 뒤 60초 기다렸다가 초급 던전 NPC 로 사냥터 이동
 - 바꾸기: escape_config.json 의 "auto_return" 안에 "potion_panel_key": "f12", "after_potion_wait_sec": 60
+
+[물약·변신 주문서 자동 구매]
+- "자동 복귀(죽음)"에서 사냥터를 고르면 켜짐. 1분마다 인벤토리 숫자 확인
+- 강화 속도향상 물약 / 농축 용기의 물약 / 변신 주문서 중 하나라도 2개 이하
+  → F8 귀환 → 잡화상인 → Buy → 셋 다 20개가 되게 수량 입력 → Buy → 사냥터로
+- 실패하면 30분 뒤 다시 시도
+- 바꾸기 (escape_config.json 의 "auto_return" 안에 넣기):
+  "auto_buy": false (끄기), "buy_under": 2, "buy_to": 20, "buy_check_sec": 60

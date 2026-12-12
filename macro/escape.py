@@ -101,7 +101,7 @@ def main():
         if "--sell-over" in sys.argv:
             rv.sell_over = int(sys.argv[sys.argv.index("--sell-over") + 1])
             log(f"할파스 {rv.sell_over}개 이상이면 마을 가서 팔고 다시 사냥")
-    last_sell_chk = 0.0
+    last_sell_chk = last_buy_chk = 0.0
 
     def rv_save(tag):
         import imgio
@@ -138,6 +138,13 @@ def main():
                 last_sell_chk = time.time()
                 if rv.need_sell(screen):
                     rv.sell(rv_save)
+                    rv_pending, rv_last = True, 0.0
+                    continue
+            # 물약·주문서가 2개 이하면 (1분마다 확인) → 마을 가서 20개로 맞추고 다시 사냥터로
+            if not rv_pending and time.time() - last_buy_chk > cfg.get("auto_return", {}).get("buy_check_sec", 60):
+                last_buy_chk = time.time()
+                if rv.need_buy(screen):
+                    rv.buy(rv_save)
                     rv_pending, rv_last = True, 0.0
                     continue
             if loops == 1 and rv.place(screen) == "town":

@@ -172,7 +172,9 @@
       169,
       24
     ],
-    "sell_over_default": 500
+    "sell_over_default": 500,
+    "potion_panel_key": "f12",
+    "after_potion_wait_sec": 60
   },
   "extra_buffs": [
     {

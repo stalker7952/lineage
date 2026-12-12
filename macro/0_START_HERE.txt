@@ -111,3 +111,8 @@
   .중앙멘트 끔 / .루팅멘트 끔 / .이펙트 끔 / .혈마크 켬
 - 넣을 글은 escape_config.json 의 "chat_commands" 에서 바꿀 수 있습니다.
 - 글자가 안 들어가면 escape_config.json 의 "chat_method" 를 "keys" 에서 "imechar" 로 바꿔 보세요. (Ctrl+V 는 리니지에서 다른 창이 떠서 안 씀)
+
+[죽은 뒤 자동물약 켜기]
+- 리스타트 → 마을 도착 → F12 → 자동물약이 OFF 면 [시작] 클릭 → ON 확인 → Close
+- 그 뒤 60초 기다렸다가 초급 던전 NPC 로 사냥터 이동
+- 바꾸기: escape_config.json 의 "auto_return" 안에 "potion_panel_key": "f12", "after_potion_wait_sec": 60

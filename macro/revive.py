@@ -38,6 +38,7 @@ class Revive:
         self.shop_btn = _load("shop_sell_btn")[0]
         self.row_icon = _load("sell_row_icon")[0]
         self.ok_btn = _load("sell_ok_btn")[0]
+        self.potion_header = _load("potion_header")[0]
         self.digits = {n: cv2.imread(os.path.join("templates/digits", n + ".png"), 0) > 0 for n in "0123456789"}
 
     # ---------- 화면에서 찾기 ----------
@@ -95,6 +96,27 @@ class Revive:
             h, w = self.menu.shape[:2]
             return x + w // 2, y + h // 2
         return None
+
+    @staticmethod
+    def _pink(img):
+        """F12 창의 분홍 제목 글자(자동물약)만 흰색으로."""
+        a = img.astype(np.int16)
+        return ((a[..., 2] > 200) & (a[..., 1] < 140) & (a[..., 0] > 90) & (a[..., 0] < 190)).astype(np.uint8) * 255
+
+    def potion_panel(self, screen):
+        """F12 창이 열려 있으면 ('on'|'off', 제목 x, 제목 y), 아니면 None."""
+        x0, y0, x1, y1 = self.cfg.get("potion_panel_box", [0, 0, 400, 300])
+        area = self._pink(screen[y0:y1, x0:x1])
+        r = cv2.matchTemplate(area, self._pink(self.potion_header), cv2.TM_CCOEFF_NORMED)
+        r[~np.isfinite(r)] = 0
+        _, v, _, p = cv2.minMaxLoc(r)
+        if v < 0.8:
+            return None
+        hx, hy = p[0] + x0, p[1] + y0
+        box = screen[hy + 2:hy + 16, hx + 48:hx + 72].astype(np.int16)
+        red = ((box[..., 2] > 200) & (box[..., 1] < 70) & (box[..., 0] < 70)).sum()
+        cyan = ((box[..., 0] > 200) & (box[..., 1] > 180) & (box[..., 2] < 100)).sum()
+        return ("on" if cyan > red else "off"), hx, hy
 
     def halpas_count(self, screen):
         """인벤토리의 할파스(빨간 불꽃) 아이콘 아래 노란 숫자를 읽는다. 아이콘을 못 찾으면 None, 숫자가 없으면 0."""
@@ -155,6 +177,50 @@ class Revive:
         keys = self.cfg.get("hunt_hotkey", ["alt", "g"])
         self.log(f"{NAMES[self.target]} 도착 → {'+'.join(k.upper() for k in keys)} 자동 사냥 시작")
         window.press_in(self.hwnd, None, lambda _k: actions.hotkey(keys))
+        return True
+
+    def potion_on(self, save):
+        """F12 창을 열고 자동물약이 OFF면 [시작]을 눌러 ON으로 → 창 닫기."""
+        c = self.cfg
+        key = c.get("potion_panel_key", "f12")
+        for attempt in range(1, 4):
+            panel = self.potion_panel(window.capture(self.hwnd))
+            if not panel:
+                self.log(f"{key.upper()} → 자동물약 창 열기" + (f" ({attempt}번째)" if attempt > 1 else ""))
+                self._key(key)
+                panel = self._wait(self.potion_panel, 3)
+            if not panel:
+                continue
+            state, hx, hy = panel
+            if state == "off":
+                self.log("자동물약 OFF → [시작] 클릭")
+                self._click(hx - 12, hy + 38)
+                time.sleep(1)
+                panel = self.potion_panel(window.capture(self.hwnd)) or panel
+            if panel[0] == "on":
+                self.log("자동물약 ON 확인 → 창 닫기")
+                self._click(panel[1] + 141, panel[2] - 32)
+                time.sleep(0.5)
+                return True
+        self.log("[주의] 자동물약을 켜지 못했습니다. 그래도 계속 진행합니다.")
+        save("no_potion")
+        return False
+
+    def _wait_after_restart(self):
+        n = int(self.cfg.get("after_potion_wait_sec", 60))
+        if n <= 0:
+            return True
+        self.log(f"마을에서 {n}초 기다린 뒤 사냥터로 갑니다")
+        end = time.time() + n
+        last = None
+        while time.time() < end:
+            left = int(end - time.time())
+            if left % 15 == 0 and left != last and left < n:
+                self.log(f"남은 대기 {left}초")
+                last = left
+            if self.dead(window.capture(self.hwnd)):
+                return False
+            time.sleep(0.5)
         return True
 
     def _goto_town(self):
@@ -264,6 +330,10 @@ class Revive:
                 self.log("리스타트 버튼이 안 없어집니다. 다시 시도합니다.")
                 return False
             time.sleep(c.get("after_restart_sec", 2.0))
+            self._wait(lambda s: self.place(s) == "town", 20)  # 다시 들어올 때까지
+            self.potion_on(save)
+            if not self._wait_after_restart():
+                return False
         else:
             s = window.capture(self.hwnd)
             if self.place(s) == self.target:

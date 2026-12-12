@@ -232,27 +232,38 @@ class Bot:
             f"사냥터 키 {self.cfg['hunt_key'].upper()}")
         cmds = self.cfg.get("start_commands", [])
         if cmds:
-            chat.send_lines(self.hwnd, cmds, self.cfg.get("chat_method", "keys"), log=log)
+            try:
+                chat.send_lines(self.hwnd, cmds, self.cfg.get("chat_method", "keys"), log=log)
+            except Exception as ex:
+                log(f"[주의] 시작 명령어 입력 실패: {ex}")
             time.sleep(0.5)
-        first = True
+        self.first = True
         while True:
             if not win_alive(self.hwnd):
                 log("게임 창이 닫혔습니다. 멈춥니다.")
                 return
-            img = self.grab()
-            pos = self.dead(img)
-            if pos:
-                self.do_restart(pos)
-                img = self.grab()
-                first = False
-            if self.in_town(img):
-                if first:
-                    log("시작할 때 마을에 있음 → 바로 진행합니다")
-                self.town_flow()
-            elif first:
-                log("사냥터에 있음 → 죽는지 지켜봅니다")
-            first = False
+            try:
+                self.step()
+            except Exception as ex:  # 한 번 실패해도 매크로가 꺼지지 않고 다시 시도
+                log(f"[주의] 오류가 났습니다 ({ex}). 3초 뒤 다시 시도합니다.")
+                time.sleep(3)
             time.sleep(0.5)
+
+    def step(self):
+        img = self.grab()
+        pos = self.dead(img)
+        if pos:
+            self.first = False
+            self.do_restart(pos)
+            img = self.grab()
+        if self.in_town(img):
+            if self.first:
+                log("시작할 때 마을에 있음 → 바로 진행합니다")
+            self.first = False
+            self.town_flow()
+        elif self.first:
+            log("사냥터에 있음 → 죽는지 지켜봅니다")
+        self.first = False
 
 
 def win_alive(hwnd):

@@ -87,15 +87,32 @@ def client_rect(hwnd):
 
 
 def bring_to_front(hwnd):
-    if win32gui.IsIconic(hwnd):
-        win32gui.ShowWindow(hwnd, win32con.SW_RESTORE)
+    """게임 창을 맨 앞으로. Windows가 막아도 프로그램이 멈추지 않게 여러 방법을 차례로 시도한다."""
+    u32 = ctypes.windll.user32
     try:
-        win32gui.SetForegroundWindow(hwnd)
+        if win32gui.IsIconic(hwnd):
+            win32gui.ShowWindow(hwnd, win32con.SW_RESTORE)
     except Exception:
-        # Windows가 막을 때: Alt 키를 한 번 눌렀다 떼면 허용되는 경우가 많음
-        ctypes.windll.user32.keybd_event(0x12, 0, 0, 0)
-        ctypes.windll.user32.keybd_event(0x12, 0, 2, 0)
-        win32gui.SetForegroundWindow(hwnd)
+        pass
+    for _ in range(3):
+        if u32.GetForegroundWindow() == hwnd:
+            break
+        if u32.SetForegroundWindow(hwnd):  # ctypes 로 부르면 실패해도 오류를 내지 않고 0만 돌려줌
+            break
+        # Windows가 막을 때: Alt 키를 한 번 눌렀다 떼고, 지금 앞에 있는 창의 입력에 잠깐 붙어서 다시 시도
+        u32.keybd_event(0x12, 0, 0, 0)
+        u32.keybd_event(0x12, 0, 2, 0)
+        try:
+            fg = u32.GetForegroundWindow()
+            me = ctypes.windll.kernel32.GetCurrentThreadId()
+            other = u32.GetWindowThreadProcessId(fg, None)
+            u32.AttachThreadInput(me, other, True)
+            u32.BringWindowToTop(hwnd)
+            u32.SetForegroundWindow(hwnd)
+            u32.AttachThreadInput(me, other, False)
+        except Exception:
+            pass
+        time.sleep(0.05)
     time.sleep(0.05)
 
 
